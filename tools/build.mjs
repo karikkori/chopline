@@ -15,7 +15,7 @@ export async function renderStandalone() {
     target: ['es2020'],
     minify: true,
     legalComments: 'none',
-    outfile: 'mandolin-chord.js',
+    outfile: 'chopline.js',
   });
 
   const template = await readFile(path.join(root, 'src/template.html'), 'utf8');
@@ -31,12 +31,12 @@ async function writeStandalone() {
   await mkdir(path.join(root, 'dist'), { recursive: true });
   await Promise.all([
     writeFile(path.join(root, 'index.html'), html),
-    writeFile(path.join(root, 'dist/mandolin-chord.html'), html),
+    writeFile(path.join(root, 'dist/chopline.html'), html),
   ]);
 
   console.log('Built standalone files:');
   console.log('  index.html');
-  console.log('  dist/mandolin-chord.html');
+  console.log('  dist/chopline.html');
 }
 
 const invokedPath = process.argv[1] ? path.resolve(process.argv[1]) : '';

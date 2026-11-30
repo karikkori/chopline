@@ -1,4 +1,4 @@
-# Mandolin Chord Lab
+# Chopline
 
 マンドリンの4コース（G3–D4–A4–E5）で演奏できる和音を選択し、単体試聴・ポジション確認または16ステップのシーケンサーでStandard MIDI Fileを作成するスタンドアロン・プロトタイプです。上部のタブで2つのページを切り替えます。
 
@@ -9,7 +9,7 @@ UI、コード解析、ボイシング探索、MIDIイベント生成、MIDIフ�
 配布用の単一HTMLを開くだけです。サーバーやインストールは不要です。
 
 - `index.html`
-- `dist/mandolin-chord.html`（同じ内容の配布用コピー）
+- `dist/chopline.html`（同じ内容の配布用コピー）
 
 JavaScriptを有効にしたモダンブラウザ（Chrome / Edge / Firefox / Safari）で使用してください。試聴にはWeb Audioが必要です。MIDI保存はWeb Audioがなくても動作します。
 
@@ -22,7 +22,7 @@ npm install
 npm run check
 ```
 
-`npm run build` は `src/` から `index.html` と `dist/mandolin-chord.html` を再生成します。生成されたHTMLにはCSSとJavaScriptが埋め込まれ、外部ファイルやネットワーク接続を必要としません。
+`npm run build` は `src/` から `index.html` と `dist/chopline.html` を再生成します。生成されたHTMLにはCSSとJavaScriptが埋め込まれ、外部ファイルやネットワーク接続を必要としません。
 
 ## 使い方
 

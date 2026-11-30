@@ -1,9 +1,9 @@
 {
-  "name": "mandolin-chord-lab",
+  "name": "chopline",
   "version": "0.4.0",
   "private": true,
   "type": "module",
-  "description": "Standalone mandolin chord voicing and Standard MIDI File prototype",
+  "description": "Chopline: standalone mandolin voicing and MIDI sequencer",
   "scripts": {
     "build": "node tools/build.mjs",
     "test": "node --test tests/*.test.js",

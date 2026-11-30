@@ -5,7 +5,7 @@ import { renderStandalone } from '../tools/build.mjs';
 
 test('built HTML is self-contained and matches the current source', async () => {
   const html = await readFile(new URL('../index.html', import.meta.url), 'utf8');
-  const copy = await readFile(new URL('../dist/mandolin-chord.html', import.meta.url), 'utf8');
+  const copy = await readFile(new URL('../dist/chopline.html', import.meta.url), 'utf8');
   const fresh = await renderStandalone();
   assert.equal(html, copy);
   assert.equal(html, fresh, 'built HTML must match the current source');
@@ -13,7 +13,7 @@ test('built HTML is self-contained and matches the current source', async () => 
   assert.doesNotMatch(html, /\/\* APP_(?:STYLES|SCRIPT) \*\//);
   assert.doesNotMatch(html, /<script[^>]+src=/i);
   assert.doesNotMatch(html, /<link[^>]+rel=["']stylesheet/i);
-  assert.ok(html.includes('Mandolin Chord Lab'), 'app title must be embedded');
+  assert.ok(html.includes('Chopline'), 'app title must be embedded');
   assert.ok(html.includes('dataset.ready'), 'bootstrap marker must be embedded');
 });
 
