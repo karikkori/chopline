@@ -2,7 +2,7 @@ import { parseChord } from '../core/chord-parser.js';
 import { generateVoicings } from '../core/mandolin-voicings.js';
 import { createMidiComposition } from '../core/midi-composition.js';
 import { encodeMidiFile } from '../core/midi-file.js';
-import { createSequenceComposition, SEQUENCE_STEP_COUNT } from '../core/sequence.js';
+import { createSequenceComposition } from '../core/sequence.js';
 import { createAsciiTab, createMusicXml } from '../core/sheet-export.js';
 import { MandolinChordError } from '../core/errors.js';
 
@@ -76,11 +76,11 @@ export class ChordService {
   /**
    * @param {{id: string, generation: ReturnType<ChordService['generate']>, voicingId: string}[]} slots
    * @param {readonly (string | null)[]} assignments
-   * @param {{bpm: number, durationBeats: number, repeats: number, gateRatio: number}} timing
+   * @param {{bpm: number, durationBeats: number, bars: number, repeats: number, gateRatio: number}} timing
    */
   composeSequence(slots, assignments, timing) {
-    if (!Array.isArray(assignments) || assignments.length !== SEQUENCE_STEP_COUNT) {
-      throw new MandolinChordError('INVALID_SEQUENCE', `シーケンスは${SEQUENCE_STEP_COUNT}ステップで指定してください。`);
+    if (!Array.isArray(assignments)) {
+      throw new MandolinChordError('INVALID_SEQUENCE', 'シーケンスはステップ配列で指定してください。');
     }
     const slotMap = new Map(slots.map((slot) => [slot.id, slot]));
     const steps = assignments.map((slotId) => {

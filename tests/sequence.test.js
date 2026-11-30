@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { parseChord } from '../src/core/chord-parser.js';
 import { generateVoicings } from '../src/core/mandolin-voicings.js';
-import { createSequenceComposition, SEQUENCE_STEP_COUNT } from '../src/core/sequence.js';
+import { createSequenceComposition, SEQUENCE_STEPS_PER_BAR } from '../src/core/sequence.js';
 import { encodeMidiFile } from '../src/core/midi-file.js';
 import { MandolinChordError } from '../src/core/errors.js';
 
@@ -14,7 +14,7 @@ function step(symbol, includeRoot = true) {
 
 test('builds a one-bar 16th-note sequence with exact step timing', () => {
   const g = step('G');
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   [0, 4, 8, 12].forEach((index) => { steps[index] = g; });
   const composition = createSequenceComposition(steps, { bpm: 120, repeats: 1, gateRatio: 0.9 });
 
@@ -37,7 +37,7 @@ test('builds a one-bar 16th-note sequence with exact step timing', () => {
 
 test('shared note value extends sequence notes and clamps same-pitch retriggers', () => {
   const g = step('G');
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   [0, 4, 8, 12].forEach((index) => { steps[index] = g; });
   const composition = createSequenceComposition(steps, { bpm: 120, durationBeats: 2, gateRatio: 1 });
   assert.equal(composition.duration.beats, 2);
@@ -52,7 +52,7 @@ test('shared note value extends sequence notes and clamps same-pitch retriggers'
 });
 
 test('a long final note extends the MIDI end-of-track beyond the bar', () => {
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[15] = step('D7');
   const composition = createSequenceComposition(steps, { durationBeats: 4, gateRatio: 1 });
   assert.equal(composition.sequenceTicks, 1920);
@@ -60,8 +60,28 @@ test('a long final note extends the MIDI end-of-track beyond the bar', () => {
   assert.equal(composition.tracks[0].events.at(-1).tick, 3720);
 });
 
+test('supports multi-bar patterns with bar-aware markers and timing', () => {
+  const steps = Array(SEQUENCE_STEPS_PER_BAR * 4).fill(null);
+  for (let bar = 0; bar < 4; bar += 1) steps[bar * SEQUENCE_STEPS_PER_BAR] = step(bar % 2 === 0 ? 'G' : 'D7');
+  const composition = createSequenceComposition(steps, { bpm: 120, bars: 4, repeats: 2 });
+  assert.equal(composition.sequenceBars, 4);
+  assert.equal(composition.sequenceSteps, 64);
+  assert.equal(composition.sequenceBeats, 16);
+  assert.equal(composition.sequenceTicks, 7680);
+  assert.equal(composition.totalTicks, 15360);
+  assert.equal(composition.markers.length, 8);
+  assert.equal(composition.markers[0].text, '01.01: G (rooted)');
+  assert.equal(composition.markers[1].text, '02.01: D7 (rooted)');
+});
+
+test('rejects mismatched step counts and invalid bar lengths', () => {
+  assert.throws(() => createSequenceComposition(Array(16).fill(step('G')), { bars: 2 }), MandolinChordError);
+  assert.throws(() => createSequenceComposition(Array(16).fill(step('G')), { bars: 0 }), MandolinChordError);
+  assert.throws(() => createSequenceComposition(Array(16).fill(step('G')), { bars: 17 }), MandolinChordError);
+});
+
 test('supports multiple chords and reports mixed root modes', () => {
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[0] = step('G', true);
   steps[8] = step('Cmaj7', false);
   const composition = createSequenceComposition(steps, { bpm: 96, repeats: 2 });
@@ -73,7 +93,7 @@ test('supports multiple chords and reports mixed root modes', () => {
 });
 
 test('gate length changes note-off ticks without moving note-on ticks', () => {
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[3] = step('D7');
   const composition = createSequenceComposition(steps, { gateRatio: 0.5 });
   assert.equal(composition.duration.gateTicks, 60);
@@ -84,7 +104,7 @@ test('gate length changes note-off ticks without moving note-on ticks', () => {
 test('rejects empty, malformed, and invalid sequences', () => {
   assert.throws(() => createSequenceComposition(Array(16).fill(null)), MandolinChordError);
   assert.throws(() => createSequenceComposition([]), MandolinChordError);
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[0] = step('G');
   assert.throws(() => createSequenceComposition(steps, { velocity: 96.5 }), MandolinChordError);
   assert.throws(() => createSequenceComposition(steps, { repeats: 0 }), MandolinChordError);
@@ -92,7 +112,7 @@ test('rejects empty, malformed, and invalid sequences', () => {
 });
 
 test('sequence output is accepted by the Standard MIDI File encoder', () => {
-  const steps = Array(SEQUENCE_STEP_COUNT).fill(null);
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[0] = step('G');
   steps[4] = step('D7');
   const bytes = encodeMidiFile(createSequenceComposition(steps));

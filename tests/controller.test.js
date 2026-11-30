@@ -16,12 +16,14 @@ function createView() {
     refs: {
       'tempo-range': { value: '120' },
       'pattern-preset': { value: 'custom' },
+      'sequence-bars': { value: '1' },
       'midi-summary': { textContent: '' },
       'midi-json': { textContent: '' },
     },
     tempo: '120',
     gateRatio: 90,
     noteDuration: 0.25,
+    bars: 1,
     repeats: 1,
     chordName: 'G',
     includeRoot: true,
@@ -31,7 +33,7 @@ function createView() {
     handlers,
     bind(value) { Object.assign(handlers, value); },
     readChordRequest() { return { chordName: view.chordName, includeRoot: view.includeRoot, omitFifth: view.omitFifth, positionMode: view.positionMode }; },
-    readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, repeats: view.repeats, gateRatio: view.gateRatio / 100 }; },
+    readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, bars: view.bars, repeats: view.repeats, gateRatio: view.gateRatio / 100 }; },
     renderSingleTimingSummary(bpm, durationBeats, gateRatio) { view.singleTiming = { bpm, durationBeats, gateRatio }; },
     setPage(page) { view.page = page; },
     setSinglePreviewEnabled(enabled) { view.singlePreviewEnabled = enabled; },
@@ -129,6 +131,23 @@ test('step toggles, presets, and clear operate on the 16-step grid', () => {
   assert.equal(controller.assignments.filter(Boolean).length, 0);
   assert.equal(controller.composition, null);
   assert.equal(view.sequenceIdle, true);
+});
+
+test('bar count resizes the grid and presets fill every bar', () => {
+  const { view, controller } = createController();
+  view.refs['sequence-bars'].value = '4';
+  view.bars = 4;
+  controller.handleBarsChange();
+  assert.equal(controller.bars, 4);
+  assert.equal(controller.assignments.length, 64);
+  assert.equal(controller.composition.sequenceBars, 4);
+  assert.equal(controller.composition.sequenceTicks, 7680);
+
+  controller.applyPattern('quarter');
+  assert.equal(controller.assignments.filter(Boolean).length, 16);
+  assert.equal(controller.assignments[48], 'slot-1');
+  controller.clearSequence();
+  assert.equal(controller.assignments.length, 64);
 });
 
 test('adds and removes chord slots without leaving dangling step assignments', () => {

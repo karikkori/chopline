@@ -1,7 +1,7 @@
 import { DEFAULT_TIMING, TUNING } from './constants.js';
 import { MandolinChordError } from './errors.js';
 
-export const SEQUENCE_STEP_COUNT = 16;
+export const SEQUENCE_STEPS_PER_BAR = 16;
 
 /**
  * @typedef {object} SequenceStep
@@ -24,23 +24,25 @@ function assertIntegerRange(value, name, min, max) {
 }
 
 /**
- * Creates a one-bar, 16th-note chord sequence as a neutral MIDI event model.
- * Every non-null step produces four simultaneous course notes. Rest steps
- * produce no events. Repeats duplicate the complete bar.
+ * Creates a configurable-length, 16th-note chord sequence as a neutral MIDI
+ * event model. Every non-null step produces four simultaneous course notes.
+ * Rest steps produce no events. Repeats duplicate the complete pattern.
  *
  * @param {readonly (SequenceStep | null)[]} steps
  * @param {Partial<typeof DEFAULT_TIMING>} [rawTiming]
  * @returns {import('./midi-composition.js').MidiComposition}
  */
 export function createSequenceComposition(steps, rawTiming = {}) {
-  if (!Array.isArray(steps) || steps.length !== SEQUENCE_STEP_COUNT) {
-    throw new MandolinChordError('INVALID_SEQUENCE', `シーケンスは${SEQUENCE_STEP_COUNT}ステップで指定してください。`);
+  const timing = { ...DEFAULT_TIMING, durationBeats: 0.25, bars: 1, ...rawTiming };
+  assertIntegerRange(timing.bars, '小節数', 1, 16);
+  const expectedSteps = SEQUENCE_STEPS_PER_BAR * timing.bars;
+  if (!Array.isArray(steps) || steps.length !== expectedSteps) {
+    throw new MandolinChordError('INVALID_SEQUENCE', `${timing.bars}小節のシーケンスは${expectedSteps}ステップで指定してください。`);
   }
   if (!steps.some(Boolean)) {
     throw new MandolinChordError('EMPTY_SEQUENCE', 'シーケンサーにコードを配置してください。');
   }
 
-  const timing = { ...DEFAULT_TIMING, durationBeats: 0.25, ...rawTiming };
   assertRange(timing.bpm, 'テンポ', 20, 300);
   assertRange(timing.durationBeats, '音価', 0.25, 16);
   assertRange(timing.gateRatio, 'ゲート長', 0.1, 1);
@@ -56,7 +58,7 @@ export function createSequenceComposition(steps, rawTiming = {}) {
   if (!Number.isInteger(stepTicks)) {
     throw new MandolinChordError('INVALID_TIMING', 'PPQは16分音符を整数ティックにできる値にしてください。');
   }
-  const sequenceTicks = stepTicks * SEQUENCE_STEP_COUNT;
+  const sequenceTicks = stepTicks * steps.length;
   const noteTicks = Math.max(1, Math.round(timing.durationBeats * timing.ppq));
   const gateTicks = Math.max(1, Math.min(noteTicks, Math.round(noteTicks * timing.gateRatio)));
 
@@ -80,8 +82,8 @@ export function createSequenceComposition(steps, rawTiming = {}) {
       const step = steps[stepIndex];
       if (!step) continue;
       markers.push({
-        tick: (repeat * SEQUENCE_STEP_COUNT + stepIndex) * stepTicks,
-        text: `${String(stepIndex + 1).padStart(2, '0')}: ${step.chord.symbol} (${step.voicing.rootIncluded ? 'rooted' : 'rootless'})`,
+        tick: (repeat * steps.length + stepIndex) * stepTicks,
+        text: `${String(Math.floor(stepIndex / SEQUENCE_STEPS_PER_BAR) + 1).padStart(2, '0')}.${String(stepIndex % SEQUENCE_STEPS_PER_BAR + 1).padStart(2, '0')}: ${step.chord.symbol} (${step.voicing.rootIncluded ? 'rooted' : 'rootless'})`,
       });
     }
   }
@@ -94,7 +96,7 @@ export function createSequenceComposition(steps, rawTiming = {}) {
         const step = steps[stepIndex];
         if (!step) continue;
         noteOns.push({
-          tick: (repeat * SEQUENCE_STEP_COUNT + stepIndex) * stepTicks,
+          tick: (repeat * steps.length + stepIndex) * stepTicks,
           note: step.voicing.midiNotes[courseIndex],
         });
       }
@@ -136,9 +138,10 @@ export function createSequenceComposition(steps, rawTiming = {}) {
       gateTicks,
       gateRatio: timing.gateRatio,
     },
-    sequenceSteps: SEQUENCE_STEP_COUNT,
-    sequenceBeats: 4,
-    sequenceTicks: sequenceTicks * timing.repeats,
+    sequenceSteps: steps.length,
+    sequenceBars: timing.bars,
+    sequenceBeats: 4 * timing.bars,
+    sequenceTicks,
     stepTicks,
     repeats: timing.repeats,
     velocity: timing.velocity,

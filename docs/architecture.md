@@ -85,12 +85,12 @@ ChordService.compose(generation, voicingId, {
 ```js
 ChordService.composeSequence(
   [{ id, generation, voicingId }],
-  Array(16).fill(null), // 各要素はスロットIDまたはnull（休符）
-  { bpm, repeats, gateRatio }
+  Array(16 * bars).fill(null), // 各要素はスロットIDまたはnull（休符）
+  { bpm, durationBeats, bars, repeats, gateRatio }
 )
 ```
 
-`createSequenceComposition`は1小節・4/4・16分音符の`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。各コースは単音なので、次のトリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。
+`createSequenceComposition`は1～16小節・4/4・1小節あたり16分音符16ステップの`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。各コースは単音なので、次のトリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。小節数変更時は既存ステップを先頭から保持し、拡張時は休符で埋める。
 
 ### 4. MIDIファイル出力
 
@@ -178,7 +178,7 @@ PluginEditor
 
 ## 設計上の制約
 
-- シーケンスは4/4・16分音符・16ステップ固定。コード進行の自動生成やスウィングは今後の課題。
+- シーケンスは4/4・16分音符・1～16小節。コード進行の自動生成やスウィングは今後の課題。
 - ボイシングはフレット間隔とコードトーンから探索するが、指番号・バレー・親指の使用はモデル化しない。
 - ルートなしは厳密にルート音クラスを除外する。音楽的に候補がない場合はエラーを返す。
 - 試聴音はKarplus-Strong風の簡易合成で、製品品質のマンドリン音源ではない。

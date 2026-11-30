@@ -54,6 +54,23 @@ test('MusicXML represents a multi-chord sequence with all four voices', () => {
   assert.match(xml, /<backup><duration>1920<\/duration><\/backup>/);
 });
 
+test('MusicXML keeps multi-bar measure structure and clean chord directions', () => {
+  const makeStep = (symbol) => {
+    const chord = parseChord(symbol);
+    const generation = generateVoicings(chord, { includeRoot: true, limit: 1 });
+    return { chord, voicing: generation.voicings[0] };
+  };
+  const steps = Array(32).fill(null);
+  steps[0] = makeStep('G');
+  steps[16] = makeStep('D7');
+  const composition = createSequenceComposition(steps, { bars: 2, bpm: 120 });
+  const xml = createMusicXml(composition);
+  assert.equal((xml.match(/<measure number=/g) ?? []).length, 2);
+  assert.match(xml, /<words>G<\/words>/);
+  assert.match(xml, /<words>D7<\/words>/);
+  assert.doesNotMatch(xml, /<words>0\d\.\d+:/);
+});
+
 test('ASCII TAB outputs four string lines, fret numbers, and chord names', () => {
   const tab = createAsciiTab(single());
   assert.match(tab, /^Chopline — Cmaj7\(9\) \/ rooted/);

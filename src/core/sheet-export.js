@@ -14,7 +14,7 @@ function xmlEscape(value) {
 
 /** @param {string} text */
 function markerSymbol(text) {
-  return text.replace(/^\d+:\s*/, '').replace(/\s+\((?:rooted|rootless)\)$/, '');
+  return text.replace(/^\d+(?:\.\d+)?:\s*/, '').replace(/\s+\((?:rooted|rootless)\)$/, '');
 }
 
 /**

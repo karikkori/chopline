@@ -1,6 +1,6 @@
 import { renderFretboard } from './fretboard-diagram.js';
 import { buildChordSymbol, getTensionOptions, selectionFromChord, supportsFifthOmission } from '../core/chord-builder.js';
-import { SEQUENCE_STEP_COUNT } from '../core/sequence.js';
+import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
 
 const SLOT_COLORS = ['#e7b44a', '#9fc3af', '#9bb9c9', '#d6a08c', '#b8a8cf', '#d3c47f', '#8fb8b1', '#c3a17a'];
 
@@ -26,7 +26,8 @@ export class ChordView {
       'gate-output', 'note-duration', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
       'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
       'quality-label', 'chord-title', 'voicing-count', 'chord-slots', 'add-slot-button',
-      'pattern-preset', 'clear-sequence-button', 'sequence-grid', 'sequence-summary',
+      'pattern-preset', 'clear-sequence-button', 'sequence-bars', 'sequence-length-label',
+      'bar-ruler', 'beat-ruler', 'sequence-grid', 'sequence-summary',
       'sequence-error', 'fretboard', 'position-title', 'note-strip', 'voicing-list',
       'midi-details', 'midi-summary', 'midi-description', 'midi-json',
       'copy-midi-button', 'toast',
@@ -71,6 +72,7 @@ export class ChordView {
     refs['gate-ratio'].addEventListener('input', handlers.timingChange);
     refs['note-duration'].addEventListener('change', handlers.timingChange);
     refs.repeats.addEventListener('change', handlers.timingChange);
+    refs['sequence-bars'].addEventListener('change', handlers.barsChange);
     refs['preview-button'].addEventListener('click', handlers.preview);
     refs['single-preview-button'].addEventListener('click', handlers.previewSingle);
     refs['export-button'].addEventListener('click', handlers.exportMidi);
@@ -126,6 +128,7 @@ export class ChordView {
     return {
       bpm: Number(/** @type {HTMLInputElement} */ (this.refs['tempo-number']).value),
       durationBeats: Number(/** @type {HTMLSelectElement} */ (this.refs['note-duration']).value),
+      bars: Number(/** @type {HTMLSelectElement} */ (this.refs['sequence-bars']).value),
       repeats: Number(/** @type {HTMLSelectElement} */ (this.refs.repeats).value),
       gateRatio: Number(/** @type {HTMLInputElement} */ (this.refs['gate-ratio']).value) / 100,
     };
@@ -229,10 +232,12 @@ export class ChordView {
     this.refs['midi-json'].textContent = '';
   }
 
-  /** @param {number} bpm @param {number} repeats @param {number} [totalSeconds] */
-  renderTimingSummary(bpm, repeats, totalSeconds = 240_000 / bpm / 1000 * repeats) {
+  /** @param {number} bpm @param {number} repeats @param {number} [totalSeconds] @param {number} [bars] */
+  renderTimingSummary(bpm, repeats, totalSeconds, bars = 1) {
     const barSeconds = 240_000 / bpm / 1000;
-    this.refs['timing-summary'].textContent = `1小節 ${barSeconds.toFixed(2)} 秒 ／ 全体 ${totalSeconds.toFixed(2)} 秒`;
+    const patternSeconds = barSeconds * bars;
+    const actualTotal = totalSeconds ?? patternSeconds * repeats;
+    this.refs['timing-summary'].textContent = `${bars}小節 ${patternSeconds.toFixed(2)} 秒 ／ 全体 ${actualTotal.toFixed(2)} 秒`;
   }
 
   /** @param {string} message */
@@ -336,31 +341,56 @@ export class ChordView {
       strip.append(chip);
     });
 
+    const stepCount = assignments.length;
+    const bars = Math.max(1, Math.round(stepCount / SEQUENCE_STEPS_PER_BAR));
+    const minWidth = Math.max(880, stepCount * 55);
     const grid = this.refs['sequence-grid'];
     grid.replaceChildren();
+    grid.style.minWidth = `${minWidth}px`;
+    grid.style.gridTemplateColumns = `repeat(${stepCount}, minmax(50px, 1fr))`;
+
+    const barRuler = this.refs['bar-ruler'];
+    barRuler.replaceChildren();
+    barRuler.style.minWidth = `${minWidth}px`;
+    barRuler.style.gridTemplateColumns = `repeat(${bars}, minmax(880px, 1fr))`;
+    for (let bar = 0; bar < bars; bar += 1) {
+      barRuler.append(element('span', '', `${bar + 1}小節目`));
+    }
+
+    const beatRuler = this.refs['beat-ruler'];
+    beatRuler.replaceChildren();
+    beatRuler.style.minWidth = `${minWidth}px`;
+    beatRuler.style.gridTemplateColumns = `repeat(${stepCount}, 55px)`;
+    for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
+      const bar = Math.floor(stepIndex / SEQUENCE_STEPS_PER_BAR);
+      const beat = Math.floor((stepIndex % SEQUENCE_STEPS_PER_BAR) / 4);
+      beatRuler.append(element('span', '', stepIndex % 4 === 0 ? `${bar + 1}.${beat + 1}` : ''));
+    }
+    this.refs['sequence-length-label'].textContent = `16分音符 ／ 4/4 ／ ${bars}小節・${stepCount}ステップ`;
+
     let activeSteps = 0;
     assignments.forEach((slotId, stepIndex) => {
       const entry = slotId ? slotMap.get(slotId) : undefined;
-      const step = element('button', `sequence-step${entry ? ' is-active' : ''}${stepIndex % 4 === 0 ? ' is-beat-start' : ''}`);
+      const bar = Math.floor(stepIndex / SEQUENCE_STEPS_PER_BAR);
+      const stepInBar = stepIndex % SEQUENCE_STEPS_PER_BAR;
+      const step = element('button', `sequence-step${entry ? ' is-active' : ''}${stepInBar === 0 ? ' is-bar-start' : ''}${stepInBar % 4 === 0 ? ' is-beat-start' : ''}`);
       step.type = 'button';
       step.dataset.step = String(stepIndex);
       step.setAttribute('aria-pressed', String(Boolean(entry)));
-      step.title = `ステップ${stepIndex + 1} ${entry?.slot.symbol ?? '休符'}`;
+      step.title = `${bar + 1}小節${stepInBar + 1}ステップ ${entry?.slot.symbol ?? '休符'}`;
       if (entry) {
         activeSteps += 1;
         step.style.setProperty('--slot-color', SLOT_COLORS[entry.index % SLOT_COLORS.length]);
       }
       step.append(
-        element('span', 'step-number', String(stepIndex + 1)),
+        element('span', 'step-number', `${bar + 1}.${stepInBar + 1}`),
         element('span', 'step-slot', entry ? slotLetter(entry.index) : '—'),
         element('span', 'step-chord', entry?.slot.symbol ?? '休符'),
       );
       grid.append(step);
     });
 
-    this.refs['sequence-summary'].textContent = assignments.length === SEQUENCE_STEP_COUNT
-      ? `${activeSteps}ステップ ／ ${slots.length}コードスロット`
-      : '—';
+    this.refs['sequence-summary'].textContent = `${activeSteps}ステップ ／ ${bars}小節 ／ ${slots.length}コードスロット`;
     /** @type {HTMLButtonElement} */ (this.refs['add-slot-button']).disabled = slots.length >= 8;
   }
 
@@ -391,12 +421,12 @@ export class ChordView {
       0,
     );
     this.refs['sequence-error'].textContent = '';
-    this.refs['midi-summary'].textContent = `${composition.bpm} BPM ／ ${composition.duration.beats}拍 ／ ${composition.sequenceSteps ?? 1} steps ／ ${composition.totalTicks} ticks`;
+    this.refs['midi-summary'].textContent = `${composition.bpm} BPM ／ ${composition.duration.beats}拍 ／ ${composition.sequenceBars ?? 1}小節 ／ ${composition.sequenceSteps ?? 1} steps ／ ${composition.totalTicks} ticks`;
     this.refs['midi-description'].textContent = `Format ${composition.format} · PPQ ${composition.ppq} · ゲート ${composition.duration.gateTicks} ticks · 全体 ${seconds.toFixed(2)}秒 · Note On ${noteOnCount}`;
     this.refs['midi-json'].textContent = JSON.stringify(composition, null, 2);
     /** @type {HTMLInputElement} */ (this.refs['gate-ratio']).value = String(Math.round(composition.duration.gateRatio * 100));
     this.refs['gate-output'].textContent = `${Math.round(composition.duration.gateRatio * 100)}%`;
-    this.renderTimingSummary(composition.bpm, composition.repeats, seconds);
+    this.renderTimingSummary(composition.bpm, composition.repeats, seconds, composition.sequenceBars ?? 1);
     this.renderSingleTimingSummary(composition.bpm, composition.duration.beats, composition.duration.gateRatio);
   }
 

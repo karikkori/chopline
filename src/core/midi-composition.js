@@ -27,6 +27,7 @@ import { MandolinChordError } from './errors.js';
  * @property {{numerator: number, denominator: number}} timeSignature
  * @property {{beats: number, ticks: number, gateTicks: number, gateRatio: number}} duration
  * @property {number} [sequenceSteps]
+ * @property {number} [sequenceBars]
  * @property {number} [sequenceBeats]
  * @property {number} [sequenceTicks]
  * @property {number} [stepTicks]

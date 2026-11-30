@@ -23,7 +23,7 @@
       <div class="topbar-meta">
         <span class="live-dot" aria-hidden="true"></span>
         <span>Standalone prototype</span>
-        <span class="version">v0.5</span>
+        <span class="version">v0.6</span>
       </div>
     </header>
 
@@ -168,15 +168,29 @@
             </div>
 
             <p id="single-timing-summary" class="timing-summary single-only">1音 2.00 秒 ／ 発音 1.80 秒</p>
-            <div class="repeats-field sequence-only">
-              <label class="field-label" for="repeats">シーケンスの繰り返し</label>
-              <div class="select-wrap">
-                <select id="repeats" name="repeats">
-                  <option value="1" selected>1回</option>
-                  <option value="2">2回</option>
-                  <option value="4">4回</option>
-                  <option value="8">8回</option>
-                </select>
+            <div class="sequence-options-grid sequence-only">
+              <div>
+                <label class="field-label" for="sequence-bars">小節数</label>
+                <div class="select-wrap">
+                  <select id="sequence-bars" name="bars">
+                    <option value="1" selected>1小節</option>
+                    <option value="2">2小節</option>
+                    <option value="4">4小節</option>
+                    <option value="8">8小節</option>
+                    <option value="16">16小節</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label class="field-label" for="repeats">繰り返し</label>
+                <div class="select-wrap">
+                  <select id="repeats" name="repeats">
+                    <option value="1" selected>1回</option>
+                    <option value="2">2回</option>
+                    <option value="4">4回</option>
+                    <option value="8">8回</option>
+                  </select>
+                </div>
               </div>
             </div>
             <p id="timing-summary" class="timing-summary sequence-only">1小節 2.00 秒 ／ 全体 2.00 秒</p>
@@ -264,13 +278,13 @@
           <div class="sequence-intro">
             <p class="rail-kicker">Sequence</p>
             <h1>コード・シーケンサー</h1>
-            <p>スロットを選び、16ステップにコードと休符を配置します。</p>
+            <p>スロットを選び、16分音符ステップにコードと休符を配置します。</p>
           </div>
 
           <section class="sequencer-section" aria-labelledby="sequencer-heading">
             <div class="section-heading">
-              <h2 id="sequencer-heading">16ステップ</h2>
-              <p>16分音符 ／ 4/4 ／ 1小節</p>
+              <h2 id="sequencer-heading">ステップシーケンサー</h2>
+              <p id="sequence-length-label">16分音符 ／ 4/4 ／ 1小節・16ステップ</p>
             </div>
             <div class="sequence-toolbar">
               <div id="chord-slots" class="slot-strip" role="group" aria-label="コードスロット"></div>
@@ -290,9 +304,10 @@
               <button id="clear-sequence-button" class="text-button" type="button">クリア</button>
             </div>
             <div class="sequence-scroll">
-              <div id="sequence-grid" class="sequence-grid" role="group" aria-label="16ステップのリズム"></div>
+              <div id="bar-ruler" class="bar-ruler" aria-hidden="true"></div>
+              <div id="sequence-grid" class="sequence-grid" role="group" aria-label="ステップのリズム"></div>
+              <div id="beat-ruler" class="beat-ruler" aria-hidden="true"></div>
             </div>
-            <div class="beat-ruler" aria-hidden="true"><span>1</span><span>2</span><span>3</span><span>4</span></div>
             <p id="sequence-summary" class="sequence-summary" aria-live="polite">—</p>
             <p id="sequence-error" class="sequence-error" role="alert"></p>
           </section>
@@ -315,7 +330,7 @@
     </main>
 
     <footer class="page-footer">
-      <p>G3–D4–A4–E5 <span aria-hidden="true">/</span> 4 doubled courses <span aria-hidden="true">/</span> 16-step sequencer</p>
+      <p>G3–D4–A4–E5 <span aria-hidden="true">/</span> 4 doubled courses <span aria-hidden="true">/</span> multi-bar sequencer</p>
       <p>UIとコアロジックを分離したプロトタイプ</p>
     </footer>
   </div>

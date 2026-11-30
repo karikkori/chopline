@@ -1,11 +1,11 @@
 import { MandolinChordError } from '../core/errors.js';
 import { selectionFromChord } from '../core/chord-builder.js';
-import { SEQUENCE_STEP_COUNT } from '../core/sequence.js';
+import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
 
 const PATTERN_STEPS = Object.freeze({
   quarter: [0, 4, 8, 12],
   eighth: [0, 2, 4, 6, 8, 10, 12, 14],
-  sixteenth: Array.from({ length: 16 }, (_, index) => index),
+  sixteenth: Array.from({ length: SEQUENCE_STEPS_PER_BAR }, (_, index) => index),
   offbeat: [2, 6, 10, 14],
 });
 
@@ -40,8 +40,9 @@ export class ChordController {
     this.activeSlotId = 'slot-1';
     /** @type {'single' | 'sequence'} */
     this.currentPage = 'single';
+    this.bars = 1;
     /** @type {(string | null)[]} */
-    this.assignments = Array(SEQUENCE_STEP_COUNT).fill(null);
+    this.assignments = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
     this.assignments[0] = 'slot-1';
     this.assignments[4] = 'slot-2';
     this.assignments[8] = 'slot-1';
@@ -69,6 +70,7 @@ export class ChordController {
         this.stopPlayback();
         this.refreshTiming(true);
       },
+      barsChange: () => this.handleBarsChange(),
       voicingChange: (event) => this.handleVoicingChange(event),
       preview: () => this.preview(),
       previewSingle: () => this.previewSingle(),
@@ -251,7 +253,7 @@ export class ChordController {
 
   /** @param {number} stepIndex */
   toggleStep(stepIndex) {
-    if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex >= SEQUENCE_STEP_COUNT) return;
+    if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex >= this.assignments.length) return;
     this.stopPlayback();
     this.assignments[stepIndex] = this.assignments[stepIndex] === this.activeSlotId ? null : this.activeSlotId;
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
@@ -259,13 +261,31 @@ export class ChordController {
     this.refreshTiming(false);
   }
 
+  handleBarsChange() {
+    const bars = Number(/** @type {HTMLSelectElement} */ (this.view.refs['sequence-bars']).value);
+    if (!Number.isInteger(bars) || bars < 1 || bars > 16) return;
+    this.stopPlayback();
+    this.bars = bars;
+    const length = bars * SEQUENCE_STEPS_PER_BAR;
+    if (length > this.assignments.length) {
+      this.assignments.push(...Array(length - this.assignments.length).fill(null));
+    } else if (length < this.assignments.length) {
+      this.assignments = this.assignments.slice(0, length);
+    }
+    /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
+    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.refreshTiming(true);
+  }
+
   /** @param {string} preset */
   applyPattern(preset) {
     const indices = PATTERN_STEPS[preset];
     if (!indices) return;
     this.stopPlayback();
-    this.assignments = Array(SEQUENCE_STEP_COUNT).fill(null);
-    for (const index of indices) this.assignments[index] = this.activeSlotId;
+    this.assignments = Array(this.bars * SEQUENCE_STEPS_PER_BAR).fill(null);
+    for (let bar = 0; bar < this.bars; bar += 1) {
+      for (const index of indices) this.assignments[bar * SEQUENCE_STEPS_PER_BAR + index] = this.activeSlotId;
+    }
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
     this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
     this.refreshTiming(false);
@@ -273,7 +293,7 @@ export class ChordController {
 
   clearSequence() {
     this.stopPlayback();
-    this.assignments = Array(SEQUENCE_STEP_COUNT).fill(null);
+    this.assignments = Array(this.bars * SEQUENCE_STEPS_PER_BAR).fill(null);
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
     this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
     this.refreshTiming(false);
