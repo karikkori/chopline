@@ -21,7 +21,7 @@ export class ChordView {
   constructor() {
     const ids = [
       'chord-form', 'chord-root', 'chord-base', 'chord-tension', 'built-chord',
-      'active-slot-label', 'chord-error', 'position-mode', 'root-badge', 'fifth-badge', 'omit-fifth', 'fifth-option-hint',
+      'active-slot-label', 'chord-error', 'position-mode', 'root-badge', 'fifth-badge', 'omit-fifth', 'bass-tone', 'fifth-option-hint',
       'tempo-range', 'tempo-number', 'tempo-output', 'tempo-error', 'gate-ratio',
       'gate-output', 'note-duration', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
       'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
@@ -111,8 +111,12 @@ export class ChordView {
       handlers.refreshChord();
     });
     refs['chord-form'].querySelectorAll('input[name="rootMode"]').forEach((input) => {
-      input.addEventListener('change', handlers.refreshChord);
+      input.addEventListener('change', () => {
+        this.updateBassToneAvailability();
+        handlers.refreshChord();
+      });
     });
+    refs['bass-tone'].addEventListener('change', handlers.refreshChord);
     refs['omit-fifth'].addEventListener('change', handlers.refreshChord);
     refs['position-mode'].addEventListener('change', handlers.refreshChord);
     refs['tempo-range'].addEventListener('input', handlers.tempoRange);
@@ -194,6 +198,7 @@ export class ChordView {
       ),
       includeRoot: selected?.getAttribute('value') === 'include',
       omitFifth: /** @type {HTMLInputElement} */ (this.refs['omit-fifth']).checked,
+      bassTone: /** @type {HTMLSelectElement} */ (this.refs['bass-tone']).value,
       positionMode: /** @type {HTMLSelectElement} */ (this.refs['position-mode']).value,
     };
   }
@@ -261,13 +266,24 @@ export class ChordView {
       : 'このコードには通常の5度がないため、5度省略は選択できません。';
   }
 
-  /** @param {{includeRoot: boolean, omitFifth?: boolean, positionMode: string}} options */
+  /** @param {{includeRoot: boolean, omitFifth?: boolean, bassTone?: string, positionMode: string}} options */
   setChordOptions(options) {
     const radio = /** @type {HTMLInputElement | null} */ (this.refs['chord-form'].querySelector(`input[name="rootMode"][value="${options.includeRoot ? 'include' : 'omit'}"]`));
     if (radio) radio.checked = true;
     /** @type {HTMLInputElement} */ (this.refs['omit-fifth']).checked = options.omitFifth ?? false;
+    /** @type {HTMLSelectElement} */ (this.refs['bass-tone']).value = options.bassTone ?? 'any';
     /** @type {HTMLSelectElement} */ (this.refs['position-mode']).value = options.positionMode;
+    this.updateBassToneAvailability();
     this.updateFifthOmissionAvailability();
+  }
+
+  updateBassToneAvailability() {
+    const selectedRoot = this.refs['chord-form'].querySelector('input[name="rootMode"]:checked');
+    const includeRoot = selectedRoot?.getAttribute('value') === 'include';
+    const select = /** @type {HTMLSelectElement} */ (this.refs['bass-tone']);
+    const rootOption = /** @type {HTMLOptionElement} */ (select.querySelector('option[value="root"]'));
+    rootOption.disabled = !includeRoot;
+    if (!includeRoot && select.value === 'root') select.value = 'any';
   }
 
   /** @param {string} label */
@@ -358,6 +374,7 @@ export class ChordView {
       copy.append(element('span', 'voicing-position', voicing.position.label));
       const details = [
         voicing.notes.map((note) => note.name).join(' · '),
+        `最低音 ${voicing.notes[0].name}`,
         voicing.rootIsBass ? 'ルート最低音' : '',
         voicing.omittedTones.length ? `${voicing.omittedTones.join('/')}省略` : '',
       ].filter(Boolean).join(' ／ ');

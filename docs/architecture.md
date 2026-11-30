@@ -33,6 +33,8 @@ ChordService.generate({
   chordName: string,
   includeRoot: boolean,
   omitFifth: boolean,
+  bassTone: 'any' | 'root' | 'third' | 'fifth',
+  omitFifth: boolean,
   positionMode: 'all' | 'open' | 'closed'
 })
 ```
@@ -47,7 +49,7 @@ ChordService.generate({
 }
 ```
 
-`ParsedChord`にはルート、品質、インターバル、任意の最低音指定が含まれる。`Voicing`には4コースのフレット、MIDIノート、音名、コードトーン名、ルート有無、ポジション、省略トーンが含まれる。指板図からの直接編集は`createCustomVoicing`で`Voicing`を作り、`recognizeChord`が推定コードを返す。推定不能時は`Custom`を保持し、シーケンス・MIDI・楽譜出力も同じCustomボイシングを利用する。`omitFifth`は完全5度だけを除外し、`Cmaj7(9)`ではC・E・B・Dだけを残す。ディミニッシュの♭5やオーギュメントの♯5はコードの定義音なので除外しない。
+`bassTone`は最低音をルート／3度／5度に制約できる。おまかせは低いフレット位置を優先し、開放弦＋高フレットは除外、広いストレッチや隣接弦のフレット差は減点する。`ParsedChord`にはルート、品質、インターバル、任意の最低音指定が含まれる。`Voicing`には4コースのフレット、MIDIノート、音名、コードトーン名、ルート有無、ポジション、省略トーンが含まれる。指板図からの直接編集は`createCustomVoicing`で`Voicing`を作り、`recognizeChord`が推定コードを返す。推定不能時は`Custom`を保持し、シーケンス・MIDI・楽譜出力も同じCustomボイシングを利用する。`omitFifth`は完全5度だけを除外し、`Cmaj7(9)`ではC・E・B・Dだけを残す。ディミニッシュの♭5やオーギュメントの♯5はコードの定義音なので除外しない。
 
 ### 2. MIDIイベント生成
 

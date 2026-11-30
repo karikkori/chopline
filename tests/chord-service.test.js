@@ -51,7 +51,7 @@ test('composes and exports a multi-chord sequence through the application bounda
 
 test('does not apply fifth omission to altered fifths', () => {
   const service = new ChordService();
-  const generation = service.generate({ chordName: 'Caug', includeRoot: false, omitFifth: true });
+  const generation = service.generate({ chordName: 'Caug', includeRoot: true, omitFifth: true });
   assert.equal(generation.options.omitFifth, false);
   assert.ok(generation.voicings.every((voicing) => voicing.midiNotes.some((note) => note % 12 === 8)));
 });

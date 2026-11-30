@@ -32,13 +32,14 @@ export class ChordService {
   }
 
   /**
-   * @param {{chordName: string, includeRoot: boolean, omitFifth?: boolean, positionMode?: 'all' | 'open' | 'closed'}} request
+   * @param {{chordName: string, includeRoot: boolean, omitFifth?: boolean, bassTone?: 'any' | 'root' | 'third' | 'fifth', positionMode?: 'all' | 'open' | 'closed'}} request
    */
   generate(request) {
     const chord = this.parseChord(request.chordName);
     const result = this.generateVoicings(chord, {
       includeRoot: request.includeRoot,
       omitFifth: Boolean(request.omitFifth && chord.quality.intervals.includes(7)),
+      bassTone: request.bassTone ?? 'any',
       positionMode: request.positionMode ?? 'all',
     });
 

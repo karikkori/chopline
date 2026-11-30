@@ -23,7 +23,7 @@
       <div class="topbar-meta">
         <span class="live-dot" aria-hidden="true"></span>
         <span>Standalone prototype</span>
-        <span class="version">v0.9.1</span>
+        <span class="version">v0.10.0</span>
       </div>
     </header>
 
@@ -113,6 +113,17 @@
                 <input type="radio" name="rootMode" value="omit">
                 <span>含めない</span>
               </label>
+            </div>
+            <div class="bass-tone-field">
+              <label class="field-label" for="bass-tone">最低音</label>
+              <div class="select-wrap">
+                <select id="bass-tone" name="bassTone">
+                  <option value="any">おまかせ</option>
+                  <option value="root">ルート</option>
+                  <option value="third">3度</option>
+                  <option value="fifth">5度</option>
+                </select>
+              </div>
             </div>
             <label class="checkbox-field">
               <input id="omit-fifth" type="checkbox">

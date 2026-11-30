@@ -33,10 +33,10 @@ export class ChordController {
     this.midiSink = midiSink;
     this.sheetSink = sheetSink;
     this.clipboard = clipboard;
-    /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, customVoicing: import('../core/mandolin-voicings.js').Voicing | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
+    /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, bassTone: 'any' | 'root' | 'third' | 'fifth', positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, customVoicing: import('../core/mandolin-voicings.js').Voicing | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
     this.slots = [
-      { id: 'slot-1', symbol: 'G', request: { chordName: 'G', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
-      { id: 'slot-2', symbol: 'D7', request: { chordName: 'D7', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
+      { id: 'slot-1', symbol: 'G', request: { chordName: 'G', includeRoot: true, omitFifth: false, bassTone: 'any', positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
+      { id: 'slot-2', symbol: 'D7', request: { chordName: 'D7', includeRoot: true, omitFifth: false, bassTone: 'any', positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
     ];
     this.nextSlotNumber = 3;
     this.activeSlotId = 'slot-1';
@@ -133,7 +133,7 @@ export class ChordController {
 
   /**
    * @param {typeof this.slots[number]} slot
-   * @param {{chordName: string, includeRoot: boolean, omitFifth: boolean, positionMode: string}} request
+   * @param {{chordName: string, includeRoot: boolean, omitFifth: boolean, bassTone: 'any' | 'root' | 'third' | 'fifth', positionMode: string}} request
    */
   generateSlot(slot, request) {
     slot.request = { ...request };
@@ -385,11 +385,12 @@ export class ChordController {
       chordName: recognized?.symbol ?? slot.request.chordName,
       includeRoot: custom.rootIncluded,
       omitFifth: false,
+      bassTone: 'any',
       positionMode: 'all',
     };
     slot.generation = {
       chord,
-      options: { ...slot.generation.options, includeRoot: custom.rootIncluded, omitFifth: false, positionMode: 'all' },
+      options: { ...slot.generation.options, includeRoot: custom.rootIncluded, omitFifth: false, bassTone: 'any', positionMode: 'all' },
       voicings: [custom],
     };
     slot.voicingId = custom.id;

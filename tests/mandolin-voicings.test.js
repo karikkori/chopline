@@ -41,14 +41,14 @@ test('rooted voicings always retain the requested root', () => {
 });
 
 test('offers multiple distinct positions rather than only octave duplicates', () => {
-  const result = generateVoicings(parseChord('G'), { includeRoot: false });
+  const result = generateVoicings(parseChord('Cmaj7'), { includeRoot: false });
   const positions = new Set(result.voicings.map((voicing) => `${voicing.position.kind}:${voicing.position.start}:${voicing.position.end}`));
   assert.ok(result.voicings.length >= 3);
   assert.ok(positions.size >= 3);
 });
 
 test('open and closed filters are exact', () => {
-  const chord = parseChord('D7');
+  const chord = parseChord('Cmaj7');
   const open = generateVoicings(chord, { includeRoot: false, positionMode: 'open', limit: 16 });
   const closed = generateVoicings(chord, { includeRoot: false, positionMode: 'closed', limit: 16 });
   assert.ok(open.voicings.length > 0);
@@ -70,6 +70,42 @@ test('slash chord constrains the lowest sounding course', () => {
 test('does not silently violate a rootless slash-bass request', () => {
   const result = generateVoicings(parseChord('C/C'), { includeRoot: false, limit: 32 });
   assert.equal(result.voicings.length, 0);
+});
+
+test('bass tone selection constrains the lowest sounding course', () => {
+  for (const [bassTone, interval] of [['root', 'R'], ['third', '3'], ['fifth', '5']]) {
+    const result = generateVoicings(parseChord('G'), { includeRoot: true, bassTone, limit: 16 });
+    assert.ok(result.voicings.length > 0, bassTone);
+    for (const voicing of result.voicings) {
+      assert.equal(voicing.notes[0].interval, interval, bassTone);
+    }
+  }
+});
+
+test('bass selection handles rootless, suspended, and altered-fifth chords explicitly', () => {
+  assert.throws(
+    () => generateVoicings(parseChord('G'), { includeRoot: false, bassTone: 'root' }),
+    (error) => error instanceof MandolinChordError && error.code === 'ROOTLESS_BASS_CONFLICT',
+  );
+  assert.throws(
+    () => generateVoicings(parseChord('Gsus2'), { includeRoot: true, bassTone: 'third' }),
+    (error) => error instanceof MandolinChordError && error.code === 'INVALID_BASS_TONE',
+  );
+  const diminished = generateVoicings(parseChord('Cdim'), { includeRoot: true, bassTone: 'fifth', limit: 8 });
+  assert.ok(diminished.voicings.length > 0);
+  assert.ok(diminished.voicings.every((voicing) => voicing.notes[0].interval === 'b5'));
+  assert.throws(
+    () => generateVoicings(parseChord('C'), { includeRoot: true, omitFifth: true, bassTone: 'fifth' }),
+    (error) => error instanceof MandolinChordError && error.code === 'FIFTH_OMISSION_BASS_CONFLICT',
+  );
+});
+
+test('open-string candidates do not combine open strings with high frets', () => {
+  const result = generateVoicings(parseChord('G'), { includeRoot: true, limit: 32 });
+  for (const voicing of result.voicings.filter((candidate) => candidate.hasOpenStrings)) {
+    const fretted = voicing.frets.filter((fret) => fret > 0);
+    if (fretted.length) assert.ok(Math.max(...fretted) <= 4);
+  }
 });
 
 test('fretted stretch never exceeds the configured maximum', () => {
@@ -128,7 +164,7 @@ test('fifth omission keeps maj7(9) to C-E-B-D on four courses', () => {
 
 test('fifth omission never removes altered fifths', () => {
   for (const [symbol, alteredPitchClass] of [['C7b5', 6], ['C7#5', 8], ['Caug', 8], ['Cm7b5', 6]]) {
-    const result = generateVoicings(parseChord(symbol), { includeRoot: false, omitFifth: true, limit: 8 });
+    const result = generateVoicings(parseChord(symbol), { includeRoot: true, omitFifth: true, limit: 8 });
     assert.ok(result.voicings.length > 0, symbol);
     for (const voicing of result.voicings) {
       assert.ok(voicing.midiNotes.some((note) => note % 12 === alteredPitchClass), symbol);

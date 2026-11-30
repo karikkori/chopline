@@ -28,11 +28,12 @@ function createView() {
     chordName: 'G',
     includeRoot: true,
     omitFifth: false,
+    bassTone: 'any',
     positionMode: 'all',
     calls,
     handlers,
     bind(value) { Object.assign(handlers, value); },
-    readChordRequest() { return { chordName: view.chordName, includeRoot: view.includeRoot, omitFifth: view.omitFifth, positionMode: view.positionMode }; },
+    readChordRequest() { return { chordName: view.chordName, includeRoot: view.includeRoot, omitFifth: view.omitFifth, bassTone: view.bassTone, positionMode: view.positionMode }; },
     readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, bars: view.bars, repeats: view.repeats, gateRatio: view.gateRatio / 100 }; },
     renderSingleTimingSummary(bpm, durationBeats, gateRatio) { view.singleTiming = { bpm, durationBeats, gateRatio }; },
     setPage(page) { view.page = page; },
@@ -115,6 +116,14 @@ test('fifth omission is stored per slot and applied to generated voicings', () =
   controller.refreshChord();
   assert.equal(controller.slots[0].generation.options.omitFifth, true);
   assert.ok(controller.slots[0].generation.voicings.every((voicing) => voicing.midiNotes.every((note) => note % 12 !== 7)));
+});
+
+test('bass tone is stored per slot and applied to generated voicings', () => {
+  const { view, controller } = createController();
+  view.bassTone = 'root';
+  controller.refreshChord();
+  assert.equal(controller.slots[0].request.bassTone, 'root');
+  assert.ok(controller.slots[0].generation.voicings.every((voicing) => voicing.rootIsBass));
 });
 
 test('direct fret editing recognizes the new chord and can reset to generated voicings', () => {

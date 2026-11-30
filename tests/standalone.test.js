@@ -29,6 +29,7 @@ test('structured chord builder and 16-step sequencer replace free chord input', 
   assert.ok(html.includes('data-page="single"'));
   assert.ok(html.includes('data-page="sequence"'));
   assert.ok(html.includes('id="omit-fifth"'));
+  assert.ok(html.includes('id="bass-tone"'));
   assert.ok(html.includes('id="reset-voicing-button"'));
   assert.ok(html.includes('fret-hit-area'));
   assert.ok(html.includes('id="export-musicxml-button"'));

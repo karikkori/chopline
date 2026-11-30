@@ -187,6 +187,8 @@ body[data-page="sequence"] .single-only { display: none !important; }
 .segmented-control input:checked + span { color: var(--ink-deep); background: var(--brass); font-weight: 700; }
 .segmented-control input:focus-visible + span { outline: 3px solid var(--white); outline-offset: 2px; }
 .field-hint { margin: 9px 0 0; color: #8fa5a1; font-size: 10px; line-height: 1.7; }
+.bass-tone-field { margin-top: 15px; }
+.bass-tone-field .field-label { font-size: 11px; }
 .checkbox-field { display: flex; align-items: center; gap: 8px; margin-top: 12px; color: #dce6df; font-size: 11px; cursor: pointer; }
 .checkbox-field input { width: 15px; height: 15px; accent-color: var(--brass); }
 .checkbox-field:has(input:disabled) { color: #809794; cursor: not-allowed; }

@@ -19,6 +19,7 @@ export const TUNING = Object.freeze([
 export const DEFAULT_VOICING_OPTIONS = Object.freeze({
   includeRoot: true,
   omitFifth: false,
+  bassTone: 'any',
   positionMode: 'all',
   maxFret: 12,
   maxStretch: 4,

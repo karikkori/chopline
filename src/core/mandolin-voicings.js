@@ -11,6 +11,7 @@ import { MandolinChordError } from './errors.js';
  * @typedef {object} VoicingOptions
  * @property {boolean} includeRoot
  * @property {boolean} omitFifth
+ * @property {'any' | 'root' | 'third' | 'fifth'} bassTone
  * @property {'all' | 'open' | 'closed'} positionMode
  * @property {number} maxFret
  * @property {number} maxStretch
@@ -69,6 +70,9 @@ function validateOptions(options) {
   if (typeof options.omitFifth !== 'boolean') {
     throw new MandolinChordError('INVALID_VOICING_OPTION', 'omitFifth は true / false で指定してください。');
   }
+  if (!['any', 'root', 'third', 'fifth'].includes(options.bassTone)) {
+    throw new MandolinChordError('INVALID_VOICING_OPTION', 'bassTone は any / root / third / fifth のいずれかを指定してください。');
+  }
   if (!['all', 'open', 'closed'].includes(options.positionMode)) {
     throw new MandolinChordError('INVALID_VOICING_OPTION', 'positionMode は all / open / closed のいずれかを指定してください。');
   }
@@ -120,12 +124,27 @@ function createVoicing(midiNotes, frets, chord, includeRoot, omitFifth) {
   const duplicateCount = notes.length - soundedPitchClasses.size;
   const rootIsBass = notes[0].isRoot;
 
-  // Lower is better. Full coverage and compact fingering outrank absolute pitch.
+  // Lower is better. Physical comfort now outweighs merely being low on the neck.
+  const fretCounts = new Map();
+  for (const fret of frettedFrets) fretCounts.set(fret, (fretCounts.get(fret) ?? 0) + 1);
+  const widestBarre = Math.max(0, ...fretCounts.values());
+  let adjacentStretchPenalty = 0;
+  for (let index = 0; index < frets.length - 1; index += 1) {
+    if (frets[index] === 0 || frets[index + 1] === 0) continue;
+    const difference = Math.abs(frets[index] - frets[index + 1]);
+    if (difference >= 4) adjacentStretchPenalty += 3;
+    else if (difference === 3) adjacentStretchPenalty += 1.2;
+  }
+  const wideSpanPenalty = span >= 4 ? 3 : span === 3 ? 0.8 : 0;
+  const barrePenalty = widestBarre >= 3 && span >= 2 ? 1.5 : 0;
   const score = optionalMissing.length * 8
-    + span * 2
-    + start * 0.7
+    + span * 1.6
+    + start * 0.55
     + duplicateCount * 1.2
-    + (includeRoot && !rootIsBass ? 0.8 : 0)
+    + (includeRoot && !rootIsBass ? 2.5 : 0)
+    + wideSpanPenalty
+    + adjacentStretchPenalty
+    + barrePenalty
     + (hasOpenStrings ? 0 : 0.3);
 
   return Object.freeze({
@@ -255,6 +274,25 @@ export function generateVoicings(chord, rawOptions = {}) {
   validateOptions(options);
 
   const omittedFifth = options.omitFifth ? 7 : null;
+  if (omittedFifth !== null && chord.quality.intervals.includes(7) && options.bassTone === 'fifth') {
+    throw new MandolinChordError('FIFTH_OMISSION_BASS_CONFLICT', '5度を省略する場合、最低音を5度に指定できません。');
+  }
+  let requestedBassPitchClass = null;
+  if (options.bassTone !== 'any') {
+    if (options.bassTone === 'root' && !options.includeRoot) {
+      throw new MandolinChordError('ROOTLESS_BASS_CONFLICT', 'ルートなしでは最低音をルートに指定できません。');
+    }
+    const intervals = chord.quality.intervals;
+    const bassInterval = options.bassTone === 'root'
+      ? 0
+      : options.bassTone === 'third'
+        ? (intervals.includes(4) ? 4 : intervals.includes(3) ? 3 : null)
+        : (intervals.includes(8) && !intervals.includes(7) ? 8 : intervals.includes(6) && !intervals.includes(7) ? 6 : 7);
+    if (bassInterval === null || !intervals.includes(bassInterval)) {
+      throw new MandolinChordError('INVALID_BASS_TONE', 'このコードには指定した最低音のコードトーンがありません。', { bassTone: options.bassTone });
+    }
+    requestedBassPitchClass = (chord.root.pitchClass + bassInterval) % 12;
+  }
   const availableIntervals = chord.quality.intervals.filter((interval) => interval !== omittedFifth);
   const allowedPitchClasses = new Set(
     availableIntervals.map((interval) => (chord.root.pitchClass + interval) % 12),
@@ -285,12 +323,15 @@ export function generateVoicings(chord, rawOptions = {}) {
 
     const frettedFrets = frets.filter((fret) => fret > 0);
     if (frettedFrets.length && Math.max(...frettedFrets) - Math.min(...frettedFrets) > options.maxStretch) return;
+    // Open strings mixed with high positions are rarely comfortable on mandolin.
+    if (hasOpen && frettedFrets.length && Math.max(...frettedFrets) > 4) return;
 
     const midiNotes = frets.map((fret, index) => TUNING[index].midi + fret);
     const pitchClasses = midiNotes.map((midi) => midi % 12);
     if (pitchClasses.some((pitchClass) => !allowedPitchClasses.has(pitchClass))) return;
     if (!options.includeRoot && pitchClasses.includes(chord.root.pitchClass)) return;
     if (![...requiredPitchClasses].every((pitchClass) => pitchClasses.includes(pitchClass))) return;
+    if (requestedBassPitchClass !== null && pitchClasses[0] !== requestedBassPitchClass) return;
     if (chord.bass && pitchClasses[0] !== chord.bass.pitchClass) return;
 
     candidates.push(createVoicing(midiNotes, frets, chord, options.includeRoot, options.omitFifth));
