@@ -27,7 +27,7 @@ export class ChordView {
       'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
       'quality-label', 'chord-title', 'voicing-count', 'custom-badge', 'reset-voicing-button', 'chord-slots', 'add-slot-button',
       'pattern-preset', 'clear-sequence-button', 'sequence-bars', 'sequence-length-label',
-      'bar-ruler', 'beat-ruler', 'sequence-grid', 'sequence-summary',
+      'sequence-rows', 'sequence-summary',
       'sequence-error', 'fretboard', 'position-title', 'note-strip', 'voicing-list',
       'midi-details', 'midi-summary', 'midi-description', 'midi-json',
       'copy-midi-button', 'toast', 'control-rail', 'control-rail-home', 'control-dialog',
@@ -169,7 +169,7 @@ export class ChordView {
       else handlers.slotSelect(id);
     });
 
-    refs['sequence-grid'].addEventListener('click', (event) => {
+    refs['sequence-rows'].addEventListener('click', (event) => {
       const target = /** @type {HTMLElement} */ (event.target).closest('[data-step]');
       if (!target) return;
       handlers.stepToggle(Number(target.getAttribute('data-step')));
@@ -408,8 +408,12 @@ export class ChordView {
       select.dataset.slotAction = 'select';
       select.dataset.slotId = slot.id;
       select.setAttribute('aria-pressed', String(slot.id === activeSlotId));
-      select.title = `スロット${letter} ${slot.symbol}`;
-      select.append(element('span', 'slot-letter', letter), element('span', 'slot-symbol', slot.symbol));
+      select.title = `スロット${letter} ${slot.symbol}を選択して試聴`;
+      select.append(
+        element('span', 'slot-letter', letter),
+        element('span', 'slot-symbol', slot.symbol),
+        element('span', 'slot-audition-icon', '▶'),
+      );
       chip.append(select);
       if (slots.length > 1) {
         const remove = element('button', 'slot-remove');
@@ -425,53 +429,54 @@ export class ChordView {
 
     const stepCount = assignments.length;
     const bars = Math.max(1, Math.round(stepCount / SEQUENCE_STEPS_PER_BAR));
-    const minWidth = Math.max(880, stepCount * 55);
-    const grid = this.refs['sequence-grid'];
-    grid.replaceChildren();
-    grid.style.minWidth = `${minWidth}px`;
-    grid.style.gridTemplateColumns = `repeat(${stepCount}, minmax(50px, 1fr))`;
-
-    const barRuler = this.refs['bar-ruler'];
-    barRuler.replaceChildren();
-    barRuler.style.minWidth = `${minWidth}px`;
-    barRuler.style.gridTemplateColumns = `repeat(${bars}, minmax(880px, 1fr))`;
-    for (let bar = 0; bar < bars; bar += 1) {
-      barRuler.append(element('span', '', `${bar + 1}小節目`));
-    }
-
-    const beatRuler = this.refs['beat-ruler'];
-    beatRuler.replaceChildren();
-    beatRuler.style.minWidth = `${minWidth}px`;
-    beatRuler.style.gridTemplateColumns = `repeat(${stepCount}, 55px)`;
-    for (let stepIndex = 0; stepIndex < stepCount; stepIndex += 1) {
-      const bar = Math.floor(stepIndex / SEQUENCE_STEPS_PER_BAR);
-      const beat = Math.floor((stepIndex % SEQUENCE_STEPS_PER_BAR) / 4);
-      beatRuler.append(element('span', '', stepIndex % 4 === 0 ? `${bar + 1}.${beat + 1}` : ''));
-    }
-    this.refs['sequence-length-label'].textContent = `16分音符 ／ 4/4 ／ ${bars}小節・${stepCount}ステップ`;
-
+    const rows = this.refs['sequence-rows'];
+    rows.replaceChildren();
     let activeSteps = 0;
-    assignments.forEach((slotId, stepIndex) => {
-      const entry = slotId ? slotMap.get(slotId) : undefined;
-      const bar = Math.floor(stepIndex / SEQUENCE_STEPS_PER_BAR);
-      const stepInBar = stepIndex % SEQUENCE_STEPS_PER_BAR;
-      const step = element('button', `sequence-step${entry ? ' is-active' : ''}${stepInBar === 0 ? ' is-bar-start' : ''}${stepInBar % 4 === 0 ? ' is-beat-start' : ''}`);
-      step.type = 'button';
-      step.dataset.step = String(stepIndex);
-      step.setAttribute('aria-pressed', String(Boolean(entry)));
-      step.title = `${bar + 1}小節${stepInBar + 1}ステップ ${entry?.slot.symbol ?? '休符'}`;
-      if (entry) {
-        activeSteps += 1;
-        step.style.setProperty('--slot-color', SLOT_COLORS[entry.index % SLOT_COLORS.length]);
-      }
-      step.append(
-        element('span', 'step-number', `${bar + 1}.${stepInBar + 1}`),
-        element('span', 'step-slot', entry ? slotLetter(entry.index) : '—'),
-        element('span', 'step-chord', entry?.slot.symbol ?? '休符'),
-      );
-      grid.append(step);
-    });
 
+    for (let bar = 0; bar < bars; bar += 1) {
+      const row = element('div', 'sequence-row');
+      const label = element('div', 'sequence-row-label', `${bar + 1}小節目`);
+      const scroll = element('div', 'sequence-row-scroll');
+      const grid = element('div', 'sequence-grid');
+      grid.setAttribute('role', 'group');
+      grid.setAttribute('aria-label', `${bar + 1}小節のステップ`);
+      grid.style.minWidth = '880px';
+      grid.style.gridTemplateColumns = `repeat(${SEQUENCE_STEPS_PER_BAR}, minmax(50px, 1fr))`;
+
+      const beatRuler = element('div', 'beat-ruler');
+      beatRuler.setAttribute('aria-hidden', 'true');
+      beatRuler.style.minWidth = '880px';
+      beatRuler.style.gridTemplateColumns = `repeat(${SEQUENCE_STEPS_PER_BAR}, 55px)`;
+      for (let stepInBar = 0; stepInBar < SEQUENCE_STEPS_PER_BAR; stepInBar += 1) {
+        const beat = Math.floor(stepInBar / 4);
+        beatRuler.append(element('span', '', stepInBar % 4 === 0 ? `${bar + 1}.${beat + 1}` : ''));
+
+        const stepIndex = bar * SEQUENCE_STEPS_PER_BAR + stepInBar;
+        const slotId = assignments[stepIndex];
+        const entry = slotId ? slotMap.get(slotId) : undefined;
+        const step = element('button', `sequence-step${entry ? ' is-active' : ''}${stepInBar === 0 ? ' is-bar-start' : ''}${stepInBar % 4 === 0 ? ' is-beat-start' : ''}`);
+        step.type = 'button';
+        step.dataset.step = String(stepIndex);
+        step.setAttribute('aria-pressed', String(Boolean(entry)));
+        step.title = `${bar + 1}小節${stepInBar + 1}ステップ ${entry?.slot.symbol ?? '休符'}`;
+        if (entry) {
+          activeSteps += 1;
+          step.style.setProperty('--slot-color', SLOT_COLORS[entry.index % SLOT_COLORS.length]);
+        }
+        step.append(
+          element('span', 'step-number', `${bar + 1}.${stepInBar + 1}`),
+          element('span', 'step-slot', entry ? slotLetter(entry.index) : '—'),
+          element('span', 'step-chord', entry?.slot.symbol ?? '休符'),
+        );
+        grid.append(step);
+      }
+
+      scroll.append(grid, beatRuler);
+      row.append(label, scroll);
+      rows.append(row);
+    }
+
+    this.refs['sequence-length-label'].textContent = `16分音符 ／ 4/4 ／ ${bars}小節・${stepCount}ステップ`;
     this.refs['sequence-summary'].textContent = `${activeSteps}ステップ ／ ${bars}小節 ／ ${slots.length}コードスロット`;
     /** @type {HTMLButtonElement} */ (this.refs['add-slot-button']).disabled = slots.length >= 8;
   }

@@ -22,7 +22,7 @@ test('structured chord builder and 16-step sequencer replace free chord input', 
   assert.ok(html.includes('id="chord-root"'));
   assert.ok(html.includes('id="chord-base"'));
   assert.ok(html.includes('id="chord-tension"'));
-  assert.ok(html.includes('id="sequence-grid"'));
+  assert.ok(html.includes('id="sequence-rows"'));
   assert.ok(html.includes('id="sequence-bars"'));
   assert.ok(html.includes('id="note-duration"'));
   assert.ok(html.includes('id="single-preview-button"'));

@@ -149,6 +149,16 @@ test('step toggles, presets, and clear operate on the 16-step grid', () => {
   assert.equal(view.sequenceIdle, true);
 });
 
+test('clicking a colored slot selects and auditions that chord', async () => {
+  const { view, audio, controller } = createController();
+  const pending = view.handlers.slotSelect('slot-2');
+  assert.equal(controller.activeSlotId, 'slot-2');
+  assert.equal(audio.playCalls[0].title, 'D7 / rooted');
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await pending;
+});
+
 test('bar count resizes the grid and presets fill every bar', () => {
   const { view, controller } = createController();
   view.refs['sequence-bars'].value = '4';

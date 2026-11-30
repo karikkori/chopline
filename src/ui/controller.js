@@ -85,7 +85,7 @@ export class ChordController {
       copyMidi: () => this.copyMidi(),
       slotAdd: () => this.addSlot(),
       slotRemove: (id) => this.removeSlot(id),
-      slotSelect: (id) => this.activateSlot(id),
+      slotSelect: (id) => this.selectAndAuditionSlot(id),
       stepToggle: (index) => this.toggleStep(index),
       patternChange: (preset) => this.applyPattern(preset),
       sequenceClear: () => this.clearSequence(),
@@ -210,6 +210,13 @@ export class ChordController {
     this.renderActiveSlot();
     this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
     this.refreshTiming(false);
+  }
+
+  /** @param {string} id */
+  selectAndAuditionSlot(id) {
+    if (!this.activeSlot(id)) return;
+    this.activateSlot(id);
+    return this.previewSingle();
   }
 
   /** @param {string} id */
