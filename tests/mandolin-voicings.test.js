@@ -1,0 +1,172 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { CHORD_QUALITIES, parseChord } from '../src/core/chord-parser.js';
+import { generateVoicings } from '../src/core/mandolin-voicings.js';
+import { TUNING } from '../src/core/constants.js';
+import { MandolinChordError } from '../src/core/errors.js';
+
+test('uses standard G3-D4-A4-E5 tuning and finds a common open G shape', () => {
+  assert.deepEqual(TUNING.map((string) => string.midi), [55, 62, 69, 76]);
+  const result = generateVoicings(parseChord('G'), { limit: 32 });
+  const shape = result.voicings.find((voicing) => voicing.id === '0-0-2-3');
+  assert.ok(shape);
+  assert.deepEqual([...shape.midiNotes], [55, 62, 71, 79]);
+  assert.equal(shape.rootIncluded, true);
+  assert.equal(shape.rootIsBass, true);
+});
+
+test('rootless voicings contain no root pitch class in any octave', () => {
+  const chord = parseChord('Cmaj7');
+  const result = generateVoicings(chord, { includeRoot: false, limit: 32 });
+  assert.ok(result.voicings.length > 0);
+  for (const voicing of result.voicings) {
+    assert.equal(voicing.rootIncluded, false);
+    assert.ok(voicing.midiNotes.every((note) => note % 12 !== chord.root.pitchClass));
+    for (const required of [4, 7, 11]) {
+      assert.ok(voicing.midiNotes.some((note) => note % 12 === required));
+    }
+  }
+});
+
+test('rooted voicings always retain the requested root', () => {
+  for (const symbol of ['G', 'D7', 'Am7', 'Bbmaj7', 'F#m7b5']) {
+    const chord = parseChord(symbol);
+    const result = generateVoicings(chord, { includeRoot: true, limit: 16 });
+    assert.ok(result.voicings.length > 0, symbol);
+    for (const voicing of result.voicings) {
+      assert.equal(voicing.rootIncluded, true, symbol);
+      assert.ok(voicing.midiNotes.some((note) => note % 12 === chord.root.pitchClass), symbol);
+    }
+  }
+});
+
+test('offers multiple distinct positions rather than only octave duplicates', () => {
+  const result = generateVoicings(parseChord('G'), { includeRoot: false });
+  const positions = new Set(result.voicings.map((voicing) => `${voicing.position.kind}:${voicing.position.start}:${voicing.position.end}`));
+  assert.ok(result.voicings.length >= 3);
+  assert.ok(positions.size >= 3);
+});
+
+test('open and closed filters are exact', () => {
+  const chord = parseChord('D7');
+  const open = generateVoicings(chord, { includeRoot: false, positionMode: 'open', limit: 16 });
+  const closed = generateVoicings(chord, { includeRoot: false, positionMode: 'closed', limit: 16 });
+  assert.ok(open.voicings.length > 0);
+  assert.ok(closed.voicings.length > 0);
+  assert.ok(open.voicings.every((voicing) => voicing.hasOpenStrings));
+  assert.ok(closed.voicings.every((voicing) => !voicing.hasOpenStrings));
+});
+
+test('slash chord constrains the lowest sounding course', () => {
+  const chord = parseChord('G/B');
+  const result = generateVoicings(chord, { includeRoot: true, limit: 32 });
+  assert.ok(result.voicings.length > 0);
+  for (const voicing of result.voicings) {
+    assert.equal(voicing.midiNotes[0] % 12, 11);
+    assert.equal(voicing.rootIncluded, true);
+  }
+});
+
+test('does not silently violate a rootless slash-bass request', () => {
+  const result = generateVoicings(parseChord('C/C'), { includeRoot: false, limit: 32 });
+  assert.equal(result.voicings.length, 0);
+});
+
+test('fretted stretch never exceeds the configured maximum', () => {
+  const result = generateVoicings(parseChord('Cmaj7'), { includeRoot: false, maxStretch: 2, limit: 32 });
+  assert.ok(result.voicings.length > 0);
+  for (const voicing of result.voicings) assert.ok(voicing.span <= 2);
+});
+
+test('never emits invalid candidates across all supported qualities and 12 keys', () => {
+  for (const quality of CHORD_QUALITIES) {
+    for (let root = 0; root < 12; root += 1) {
+      const names = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
+      const chord = parseChord(`${names[root]}${quality.suffix}`);
+      for (const includeRoot of [true, false]) {
+        const result = generateVoicings(chord, { includeRoot, limit: 2 });
+        const requiredPitchClasses = new Set(
+          (includeRoot ? [0, ...quality.requiredIntervals] : quality.requiredIntervals.filter((interval) => interval !== 0))
+            .map((interval) => (root + interval) % 12),
+        );
+        if (includeRoot && requiredPitchClasses.size <= 4) assert.ok(result.voicings.length > 0, chord.symbol);
+        if (includeRoot && requiredPitchClasses.size > 4) assert.equal(result.voicings.length, 0, `${chord.symbol} cannot fit all required rooted tones`);
+        for (const voicing of result.voicings) {
+          assert.equal(voicing.frets.length, 4);
+          assert.ok(voicing.frets.every((fret) => fret >= 0 && fret <= 12));
+          assert.equal(voicing.rootIncluded, includeRoot);
+          const allowed = new Set(quality.intervals.map((interval) => (root + interval) % 12));
+          assert.ok(voicing.midiNotes.every((note) => allowed.has(note % 12)));
+          const requiredIntervals = includeRoot
+            ? [...new Set([0, ...quality.requiredIntervals])]
+            : quality.requiredIntervals.filter((interval) => interval !== 0);
+          for (const interval of requiredIntervals) {
+            const requiredPitchClass = (root + interval) % 12;
+            assert.ok(voicing.midiNotes.some((note) => note % 12 === requiredPitchClass), `${chord.symbol} must retain interval ${interval}`);
+          }
+        }
+      }
+    }
+  }
+});
+
+test('fifth omission keeps maj7(9) to C-E-B-D on four courses', () => {
+  const chord = parseChord('Cmaj7(9)');
+  for (const includeRoot of [true, false]) {
+    const result = generateVoicings(chord, { includeRoot, omitFifth: true, limit: 8 });
+    assert.ok(result.voicings.length > 0);
+    for (const voicing of result.voicings) {
+      assert.ok(voicing.midiNotes.every((note) => note % 12 !== 7), 'G must be omitted');
+      if (includeRoot) assert.ok(voicing.midiNotes.some((note) => note % 12 === 0));
+      else assert.ok(voicing.midiNotes.every((note) => note % 12 !== 0));
+      for (const pitchClass of [4, 11, 2]) {
+        assert.ok(voicing.midiNotes.some((note) => note % 12 === pitchClass));
+      }
+    }
+  }
+});
+
+test('fifth omission never removes altered fifths', () => {
+  for (const [symbol, alteredPitchClass] of [['C7b5', 6], ['C7#5', 8], ['Caug', 8], ['Cm7b5', 6]]) {
+    const result = generateVoicings(parseChord(symbol), { includeRoot: false, omitFifth: true, limit: 8 });
+    assert.ok(result.voicings.length > 0, symbol);
+    for (const voicing of result.voicings) {
+      assert.ok(voicing.midiNotes.some((note) => note % 12 === alteredPitchClass), symbol);
+      assert.ok(voicing.midiNotes.every((note) => note % 12 !== 7), symbol);
+    }
+  }
+});
+
+test('fifth omission removes the perfect fifth but retains #11', () => {
+  const result = generateVoicings(parseChord('Cmaj7#11'), { includeRoot: false, omitFifth: true, limit: 8 });
+  assert.ok(result.voicings.length > 0);
+  for (const voicing of result.voicings) {
+    assert.ok(voicing.midiNotes.every((note) => note % 12 !== 7));
+    assert.ok(voicing.midiNotes.some((note) => note % 12 === 6));
+  }
+});
+
+test('complex altered chords fit four courses when the root is omitted', () => {
+  for (const symbol of ['C9b5', 'C9#5', 'Caug9']) {
+    const chord = parseChord(symbol);
+    const rooted = generateVoicings(chord, { includeRoot: true, limit: 8 });
+    const rootless = generateVoicings(chord, { includeRoot: false, limit: 8 });
+    assert.equal(rooted.voicings.length, 0, `${symbol} needs five distinct rooted tones`);
+    assert.ok(rootless.voicings.length > 0, symbol);
+    for (const voicing of rootless.voicings) {
+      assert.equal(voicing.rootIncluded, false);
+      for (const interval of chord.quality.requiredIntervals.filter((tone) => tone !== 0)) {
+        assert.ok(voicing.midiNotes.some((note) => note % 12 === (chord.root.pitchClass + interval) % 12));
+      }
+    }
+  }
+});
+
+test('validates generator options', () => {
+  assert.throws(
+    () => generateVoicings(parseChord('G'), { maxStretch: 0 }),
+    (error) => error instanceof MandolinChordError && error.code === 'INVALID_VOICING_OPTION',
+  );
+  assert.throws(() => generateVoicings(parseChord('G'), { positionMode: 'unknown' }), MandolinChordError);
+  assert.throws(() => generateVoicings(parseChord('G'), { omitFifth: 'yes' }), MandolinChordError);
+});

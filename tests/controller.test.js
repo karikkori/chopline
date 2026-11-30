@@ -1,0 +1,208 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { ChordController } from '../src/ui/controller.js';
+import { ChordService } from '../src/application/chord-service.js';
+
+function createView() {
+  const calls = {
+    tempoErrors: [],
+    toasts: [],
+    playing: [],
+    actions: [],
+    sequence: [],
+  };
+  const handlers = {};
+  const view = {
+    refs: {
+      'tempo-range': { value: '120' },
+      'pattern-preset': { value: 'custom' },
+      'midi-summary': { textContent: '' },
+      'midi-json': { textContent: '' },
+    },
+    tempo: '120',
+    gateRatio: 90,
+    noteDuration: 0.25,
+    repeats: 1,
+    chordName: 'G',
+    includeRoot: true,
+    omitFifth: false,
+    positionMode: 'all',
+    calls,
+    handlers,
+    bind(value) { Object.assign(handlers, value); },
+    readChordRequest() { return { chordName: view.chordName, includeRoot: view.includeRoot, omitFifth: view.omitFifth, positionMode: view.positionMode }; },
+    readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, repeats: view.repeats, gateRatio: view.gateRatio / 100 }; },
+    renderSingleTimingSummary(bpm, durationBeats, gateRatio) { view.singleTiming = { bpm, durationBeats, gateRatio }; },
+    setPage(page) { view.page = page; },
+    setSinglePreviewEnabled(enabled) { view.singlePreviewEnabled = enabled; },
+    setChordSelection(selection) { view.selection = selection; },
+    setChordOptions(options) { view.options = options; },
+    setActiveSlot(label) { view.activeSlotLabel = label; },
+    setBuiltChord(symbol) { view.builtChord = symbol; },
+    renderGeneration(generation, selectedId) { view.generation = generation; view.selectedId = selectedId; },
+    renderSelection() {},
+    renderSequence(slots, assignments, activeSlotId) { calls.sequence.push({ slots: slots.map((slot) => slot.symbol), assignments: [...assignments], activeSlotId }); },
+    renderSequenceIdle() { view.sequenceIdle = true; },
+    renderSequenceError(message) { view.sequenceError = message; },
+    renderMidi(composition) { view.composition = composition; },
+    renderEmpty() {},
+    setTempo(bpm) { view.tempo = String(bpm); },
+    renderTimingError(message, tempoInvalid) { calls.tempoErrors.push({ message, tempoInvalid }); },
+    setActionsEnabled(enabled) { calls.actions.push(enabled); },
+    setPlaying(playing) { calls.playing.push(playing); },
+    showToast(message, type) { calls.toasts.push({ message, type }); },
+  };
+  return view;
+}
+
+function createAudio() {
+  const audio = {
+    playCalls: [],
+    stopCalls: 0,
+    resolvePlay: null,
+    play(composition) {
+      audio.playCalls.push(composition);
+      return new Promise((resolve) => { audio.resolvePlay = resolve; });
+    },
+    stop() { audio.stopCalls += 1; },
+  };
+  return audio;
+}
+
+function createController() {
+  const view = createView();
+  const audio = createAudio();
+  const controller = new ChordController({
+    view,
+    service: new ChordService(),
+    audio,
+    midiSink: { save() {} },
+    clipboard: { async copy() {} },
+  });
+  controller.initialize();
+  return { view, audio, controller };
+}
+
+test('initializes a playable four-step, two-chord sequence', () => {
+  const { controller } = createController();
+  assert.equal(controller.slots.length, 2);
+  assert.equal(controller.assignments.filter(Boolean).length, 4);
+  assert.equal(controller.composition.title, 'G > D7 / rooted');
+  assert.equal(controller.composition.totalTicks, 1920);
+  assert.equal(controller.composition.tracks[0].events.length, 8);
+});
+
+test('structured chord changes update the active slot and sequence', () => {
+  const { view, controller } = createController();
+  view.chordName = 'Am7';
+  view.includeRoot = false;
+  controller.refreshChord();
+  assert.equal(controller.slots[0].symbol, 'Am7');
+  assert.equal(controller.slots[0].generation.options.includeRoot, false);
+  assert.equal(controller.composition.title, 'Am7 > D7 / mixed');
+  assert.equal(view.builtChord, 'Am7');
+});
+
+test('fifth omission is stored per slot and applied to generated voicings', () => {
+  const { view, controller } = createController();
+  view.chordName = 'Cmaj7(9)';
+  view.omitFifth = true;
+  controller.refreshChord();
+  assert.equal(controller.slots[0].generation.options.omitFifth, true);
+  assert.ok(controller.slots[0].generation.voicings.every((voicing) => voicing.midiNotes.every((note) => note % 12 !== 7)));
+});
+
+test('step toggles, presets, and clear operate on the 16-step grid', () => {
+  const { view, controller } = createController();
+  controller.toggleStep(0);
+  assert.equal(controller.assignments[0], null);
+  controller.toggleStep(1);
+  assert.equal(controller.assignments[1], 'slot-1');
+
+  controller.applyPattern('eighth');
+  assert.equal(controller.assignments.filter(Boolean).length, 8);
+  assert.equal(view.refs['pattern-preset'].value, 'custom');
+
+  controller.clearSequence();
+  assert.equal(controller.assignments.filter(Boolean).length, 0);
+  assert.equal(controller.composition, null);
+  assert.equal(view.sequenceIdle, true);
+});
+
+test('adds and removes chord slots without leaving dangling step assignments', () => {
+  const { controller } = createController();
+  controller.addSlot();
+  assert.equal(controller.slots.length, 3);
+  const addedId = controller.activeSlotId;
+  controller.toggleStep(2);
+  assert.equal(controller.assignments[2], addedId);
+  controller.removeSlot(addedId);
+  assert.equal(controller.slots.length, 2);
+  assert.equal(controller.assignments[2], null);
+});
+
+test('page switching stops playback without changing the sequence', () => {
+  const { view, audio, controller } = createController();
+  const composition = controller.composition;
+  controller.handlePageChange('sequence');
+  assert.equal(view.page, 'sequence');
+  assert.equal(controller.currentPage, 'sequence');
+  assert.equal(controller.composition, composition);
+  assert.ok(audio.stopCalls >= 1);
+});
+
+test('invalid tempo disables sequence export and exposes an error state', () => {
+  const { view, controller } = createController();
+  view.tempo = '';
+  controller.refreshTiming(true);
+  assert.equal(controller.composition, null);
+  assert.equal(view.calls.actions.at(-1), false);
+  assert.equal(view.calls.tempoErrors.at(-1).tempoInvalid, true);
+  assert.equal(view.calls.toasts.at(-1).type, 'error');
+
+  view.tempo = '300';
+  controller.refreshTiming(true);
+  assert.equal(controller.composition.bpm, 300);
+  assert.equal(view.calls.actions.at(-1), true);
+});
+
+test('shared note value recomposes the sequence and extends its tail', () => {
+  const { view, controller } = createController();
+  view.noteDuration = 2;
+  view.gateRatio = 100;
+  controller.refreshTiming(false);
+  assert.equal(controller.composition.duration.beats, 2);
+  assert.equal(controller.composition.sequenceTicks, 1920);
+  assert.equal(controller.composition.totalTicks, 2400);
+});
+
+test('single-chord preview uses the shared note value', async () => {
+  const { view, audio, controller } = createController();
+  view.gateRatio = 100;
+  view.noteDuration = 8;
+  const pending = controller.previewSingle();
+  const composition = audio.playCalls[0];
+  assert.equal(composition.title, 'G / rooted');
+  assert.equal(composition.duration.beats, 8);
+  assert.equal(composition.duration.gateTicks, 3840);
+  assert.equal(composition.repeats, 1);
+  assert.equal(composition.totalTicks, 3840);
+  assert.equal(controller.playbackMode, 'single');
+  controller.stopPlayback();
+  audio.resolvePlay(8);
+  await pending;
+});
+
+test('preview receives the exact sequence composition and cancellation ignores late completion', async () => {
+  const { view, audio, controller } = createController();
+  const composition = controller.composition;
+  const pending = controller.preview();
+  assert.equal(controller.playing, true);
+  assert.equal(audio.playCalls[0], composition);
+  controller.stopPlayback();
+  audio.resolvePlay(2);
+  await pending;
+  assert.equal(controller.playing, false);
+  assert.equal(controller.playTimer, undefined);
+  assert.equal(view.calls.playing.at(-1), false);
+});
