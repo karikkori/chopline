@@ -23,7 +23,7 @@
       <div class="topbar-meta">
         <span class="live-dot" aria-hidden="true"></span>
         <span>Standalone prototype</span>
-        <span class="version">v0.7</span>
+        <span class="version">v0.8</span>
       </div>
     </header>
 
@@ -249,6 +249,7 @@
               <div class="chord-badges">
                 <span id="root-badge" class="badge">ルートあり</span>
                 <span id="fifth-badge" class="badge badge-quiet" hidden>5度省略</span>
+                <span id="custom-badge" class="badge badge-quiet" hidden>フレット直接編集</span>
                 <span id="voicing-count" class="badge badge-quiet" aria-live="polite">候補を探索中</span>
               </div>
             </div>
@@ -268,12 +269,14 @@
               <h2 id="diagram-heading">選択したポジション</h2>
               <div class="diagram-heading-actions">
                 <p id="position-title">—</p>
+                <button id="reset-voicing-button" class="text-button" type="button" hidden>自動選択に戻す</button>
                 <button id="single-preview-button" class="small-button" type="button"><span>このコードを試聴</span></button>
               </div>
             </div>
             <div class="fretboard-frame">
               <svg id="fretboard" aria-hidden="true"></svg>
             </div>
+            <p class="diagram-edit-hint">フレットをタップして押さえ方を直接編集できます。</p>
             <div id="note-strip" class="note-strip" aria-label="各コースのMIDIノート"></div>
           </section>
 

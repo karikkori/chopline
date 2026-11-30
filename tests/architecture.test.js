@@ -14,6 +14,7 @@ test('core and application layers do not depend on browser APIs', async () => {
     'src/core/midi-file.js',
     'src/core/note-spelling.js',
     'src/core/chord-builder.js',
+    'src/core/chord-recognizer.js',
     'src/core/sequence.js',
     'src/core/sheet-export.js',
     'src/application/chord-service.js',

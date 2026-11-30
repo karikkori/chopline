@@ -2,6 +2,7 @@ import {
   DEFAULT_VOICING_OPTIONS,
   TUNING,
   intervalLabel,
+  midiNoteName,
 } from './constants.js';
 import { spellMidiNote, spellPitchClass } from './note-spelling.js';
 import { MandolinChordError } from './errors.js';
@@ -182,6 +183,63 @@ function selectPositionDiversity(candidates, limit) {
 
   for (const candidate of sorted) add(candidate);
   return selected;
+}
+
+/**
+ * Creates a voicing from directly edited frets. When a chord context is
+ * available, note spelling and intervals follow it; otherwise the result is
+ * explicitly treated as a custom, unrecognized shape.
+ *
+ * @param {readonly number[]} frets
+ * @param {ReturnType<import('./chord-parser.js').parseChord> | null} [chord]
+ * @returns {Voicing}
+ */
+export function createCustomVoicing(frets, chord = null) {
+  if (!Array.isArray(frets) || frets.length !== TUNING.length
+      || frets.some((fret) => !Number.isInteger(fret) || fret < 0 || fret > 24)) {
+    throw new MandolinChordError('INVALID_CUSTOM_VOICING', 'フレットは4コース分の0～24の整数で指定してください。');
+  }
+  const midiNotes = frets.map((fret, index) => TUNING[index].midi + fret);
+  const preferFlats = chord?.root.preferFlats ?? false;
+  const notes = midiNotes.map((midi, stringIndex) => {
+    const pitchClass = midi % 12;
+    const interval = chord?.quality.intervals.find(
+      (candidate) => (chord.root.pitchClass + candidate) % 12 === pitchClass,
+    );
+    return Object.freeze({
+      stringIndex,
+      course: TUNING[stringIndex].course,
+      stringName: TUNING[stringIndex].name,
+      fret: frets[stringIndex],
+      midi,
+      pitchClass,
+      name: chord ? spellMidiNote(midi, chord) : midiNoteName(midi, preferFlats),
+      interval: chord && interval !== undefined ? intervalLabel(interval, chord.quality.id) : '—',
+      isRoot: chord ? pitchClass === chord.root.pitchClass : false,
+    });
+  });
+  const frettedFrets = frets.filter((fret) => fret > 0);
+  const start = frettedFrets.length ? Math.min(...frettedFrets) : 0;
+  const end = frettedFrets.length ? Math.max(...frettedFrets) : 0;
+  const hasOpenStrings = frets.some((fret) => fret === 0);
+  const span = frettedFrets.length ? end - start : 0;
+  const position = hasOpenStrings
+    ? { kind: 'open', start, end, label: '開放ポジション' }
+    : { kind: 'closed', start, end, label: `${start}–${end}フレット` };
+
+  return Object.freeze({
+    id: `custom-${frets.join('-')}`,
+    frets: Object.freeze([...frets]),
+    notes: Object.freeze(notes),
+    midiNotes: Object.freeze(midiNotes),
+    hasOpenStrings,
+    rootIncluded: chord ? notes.some((note) => note.isRoot) : false,
+    rootIsBass: chord ? notes[0].isRoot : false,
+    span,
+    score: 0,
+    position: Object.freeze(position),
+    omittedTones: Object.freeze([]),
+  });
 }
 
 /**

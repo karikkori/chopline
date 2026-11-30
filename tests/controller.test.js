@@ -41,6 +41,7 @@ function createView() {
     setChordOptions(options) { view.options = options; },
     setActiveSlot(label) { view.activeSlotLabel = label; },
     setBuiltChord(symbol) { view.builtChord = symbol; },
+    setCustomMode(active) { view.customMode = active; },
     renderGeneration(generation, selectedId) { view.generation = generation; view.selectedId = selectedId; },
     renderSelection() {},
     renderSequence(slots, assignments, activeSlotId) { calls.sequence.push({ slots: slots.map((slot) => slot.symbol), assignments: [...assignments], activeSlotId }); },
@@ -114,6 +115,21 @@ test('fifth omission is stored per slot and applied to generated voicings', () =
   controller.refreshChord();
   assert.equal(controller.slots[0].generation.options.omitFifth, true);
   assert.ok(controller.slots[0].generation.voicings.every((voicing) => voicing.midiNotes.every((note) => note % 12 !== 7)));
+});
+
+test('direct fret editing recognizes the new chord and can reset to generated voicings', () => {
+  const { view, controller } = createController();
+  controller.handleFretEdit(3, 2);
+  assert.equal(controller.slots[0].customVoicing.frets[3], 2);
+  assert.equal(controller.slots[0].symbol, 'Gmaj7');
+  assert.equal(view.customMode, true);
+  assert.equal(controller.composition.title, 'Gmaj7 > D7 / rooted');
+
+  controller.resetVoicing();
+  assert.equal(controller.slots[0].customVoicing, null);
+  assert.equal(controller.slots[0].symbol, 'Gmaj7');
+  assert.equal(view.customMode, false);
+  assert.ok(controller.slots[0].generation.voicings.length > 1);
 });
 
 test('step toggles, presets, and clear operate on the 16-step grid', () => {

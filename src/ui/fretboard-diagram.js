@@ -34,7 +34,7 @@ export function renderFretboard(svg, voicing) {
 
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.removeAttribute('aria-hidden');
-  svg.setAttribute('role', 'img');
+  svg.setAttribute('role', 'group');
   svg.setAttribute('aria-label', `G D A Eの4コース、フレット ${voicing.frets.join(' ')}、音 ${voicing.notes.map((note) => note.name).join(' ')}`);
 
   const title = svgElement('title');
@@ -168,5 +168,35 @@ export function renderFretboard(svg, voicing) {
     });
     openLabel.textContent = '開放';
     svg.append(openLabel);
+  }
+
+  // Transparent hit areas make every visible string/fret directly editable.
+  // They are appended last so taps land on the grid rather than note labels.
+  for (let stringIndex = 0; stringIndex < stringPositions.length; stringIndex += 1) {
+    const x = stringPositions[stringIndex];
+    const targets = [{ fret: 0, y: top - 48, height: 38 }, ...Array.from(
+      { length: visibleFrets },
+      (_, index) => ({
+        fret: startFret + index,
+        y: top + index * fretHeight + 3,
+        height: fretHeight - 6,
+      }),
+    )];
+    for (const target of targets) {
+      const hit = svgElement('rect', {
+        x: x - 32,
+        y: target.y,
+        width: 64,
+        height: target.height,
+        rx: 4,
+        class: 'fret-hit-area',
+        'data-string': stringIndex,
+        'data-fret': target.fret,
+        tabindex: 0,
+        role: 'button',
+        'aria-label': `${voicing.notes[stringIndex].stringName}コース ${target.fret === 0 ? '開放' : `${target.fret}フレット`}`,
+      });
+      svg.append(hit);
+    }
   }
 }

@@ -1,5 +1,7 @@
 import { MandolinChordError } from '../core/errors.js';
 import { selectionFromChord } from '../core/chord-builder.js';
+import { recognizeChord } from '../core/chord-recognizer.js';
+import { createCustomVoicing } from '../core/mandolin-voicings.js';
 import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
 
 const PATTERN_STEPS = Object.freeze({
@@ -31,10 +33,10 @@ export class ChordController {
     this.midiSink = midiSink;
     this.sheetSink = sheetSink;
     this.clipboard = clipboard;
-    /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
+    /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, customVoicing: import('../core/mandolin-voicings.js').Voicing | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
     this.slots = [
-      { id: 'slot-1', symbol: 'G', request: { chordName: 'G', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, error: null },
-      { id: 'slot-2', symbol: 'D7', request: { chordName: 'D7', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, error: null },
+      { id: 'slot-1', symbol: 'G', request: { chordName: 'G', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
+      { id: 'slot-2', symbol: 'D7', request: { chordName: 'D7', includeRoot: true, omitFifth: false, positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
     ];
     this.nextSlotNumber = 3;
     this.activeSlotId = 'slot-1';
@@ -72,6 +74,8 @@ export class ChordController {
       },
       barsChange: () => this.handleBarsChange(),
       voicingChange: (event) => this.handleVoicingChange(event),
+      fretEdit: (stringIndex, fret) => this.handleFretEdit(stringIndex, fret),
+      resetVoicing: () => this.resetVoicing(),
       preview: () => this.preview(),
       previewSingle: () => this.previewSingle(),
       mobilePreview: () => this.mobilePreview(),
@@ -133,6 +137,7 @@ export class ChordController {
    */
   generateSlot(slot, request) {
     slot.request = { ...request };
+    slot.customVoicing = null;
     try {
       const generation = this.service.generate(request);
       slot.generation = generation;
@@ -170,8 +175,9 @@ export class ChordController {
     const index = this.activeSlotIndex(slot.id);
     this.syncActiveGeneration();
     this.view.setSinglePreviewEnabled(Boolean(slot.generation && this.selectedId));
+    this.view.setCustomMode(Boolean(slot.customVoicing));
     this.view.setActiveSlot(slotLetter(index));
-    this.view.setChordSelection(selectionFromChord(slot.symbol));
+    if (slot.symbol !== 'Custom') this.view.setChordSelection(selectionFromChord(slot.symbol));
     this.view.setChordOptions(slot.generation?.options ?? slot.request);
     this.view.setBuiltChord(slot.symbol);
 
@@ -229,6 +235,7 @@ export class ChordController {
       request: { ...source.request },
       generation: null,
       voicingId: null,
+      customVoicing: null,
       error: null,
     };
     this.slots.push(slot);
@@ -345,6 +352,56 @@ export class ChordController {
   handleTempoNumber() {
     this.stopPlayback();
     this.refreshTiming(true);
+  }
+
+  /** @param {number} stringIndex @param {number} fret */
+  handleFretEdit(stringIndex, fret) {
+    const slot = this.activeSlot();
+    if (!slot?.generation || !Number.isInteger(stringIndex) || stringIndex < 0 || stringIndex > 3
+        || !Number.isInteger(fret) || fret < 0 || fret > 24) return;
+    const current = slot.customVoicing
+      ?? slot.generation.voicings.find((voicing) => voicing.id === slot.voicingId);
+    if (!current || current.frets[stringIndex] === fret) return;
+
+    this.stopPlayback();
+    const frets = [...current.frets];
+    frets[stringIndex] = fret;
+    const recognized = recognizeChord(
+      frets.map((value, index) => [55, 62, 69, 76][index] + value),
+      slot.generation.chord,
+    );
+    const chord = recognized ?? { ...slot.generation.chord, symbol: 'Custom' };
+    const custom = createCustomVoicing(frets, chord);
+    slot.customVoicing = custom;
+    slot.symbol = chord.symbol;
+    slot.request = {
+      chordName: recognized?.symbol ?? slot.request.chordName,
+      includeRoot: custom.rootIncluded,
+      omitFifth: false,
+      positionMode: 'all',
+    };
+    slot.generation = {
+      chord,
+      options: { ...slot.generation.options, includeRoot: custom.rootIncluded, omitFifth: false, positionMode: 'all' },
+      voicings: [custom],
+    };
+    slot.voicingId = custom.id;
+    slot.error = null;
+    this.renderActiveSlot();
+    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.refreshTiming(false);
+    this.view.showToast(recognized ? `${recognized.symbol}として認識しました。` : 'Customボイシングとして保存しました。');
+  }
+
+  resetVoicing() {
+    const slot = this.activeSlot();
+    if (!slot) return;
+    this.stopPlayback();
+    slot.customVoicing = null;
+    this.generateSlot(slot, slot.request);
+    this.renderActiveSlot();
+    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.refreshTiming(false);
   }
 
   /** @param {Event} event */

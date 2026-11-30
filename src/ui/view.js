@@ -25,7 +25,7 @@ export class ChordView {
       'tempo-range', 'tempo-number', 'tempo-output', 'tempo-error', 'gate-ratio',
       'gate-output', 'note-duration', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
       'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
-      'quality-label', 'chord-title', 'voicing-count', 'chord-slots', 'add-slot-button',
+      'quality-label', 'chord-title', 'voicing-count', 'custom-badge', 'reset-voicing-button', 'chord-slots', 'add-slot-button',
       'pattern-preset', 'clear-sequence-button', 'sequence-bars', 'sequence-length-label',
       'bar-ruler', 'beat-ruler', 'sequence-grid', 'sequence-summary',
       'sequence-error', 'fretboard', 'position-title', 'note-strip', 'voicing-list',
@@ -141,6 +141,19 @@ export class ChordView {
     refs['mobile-save-tab'].addEventListener('click', () => { handlers.exportTab(); this.closeSaveDialog(); });
     refs['copy-midi-button'].addEventListener('click', handlers.copyMidi);
     refs['voicing-list'].addEventListener('change', handlers.voicingChange);
+    refs['reset-voicing-button'].addEventListener('click', handlers.resetVoicing);
+    refs.fretboard.addEventListener('click', (event) => {
+      const target = /** @type {Element} */ (event.target).closest('.fret-hit-area');
+      if (!target) return;
+      handlers.fretEdit(Number(target.getAttribute('data-string')), Number(target.getAttribute('data-fret')));
+    });
+    refs.fretboard.addEventListener('keydown', (event) => {
+      if (event.key !== 'Enter' && event.key !== ' ') return;
+      const target = /** @type {Element} */ (event.target).closest('.fret-hit-area');
+      if (!target) return;
+      event.preventDefault();
+      handlers.fretEdit(Number(target.getAttribute('data-string')), Number(target.getAttribute('data-fret')));
+    });
     refs['add-slot-button'].addEventListener('click', handlers.slotAdd);
     refs['pattern-preset'].addEventListener('change', (event) => {
       handlers.patternChange(/** @type {HTMLSelectElement} */ (event.target).value);
@@ -266,6 +279,12 @@ export class ChordView {
   setBuiltChord(symbol) {
     this.refs['built-chord'].textContent = symbol;
     this.refs['mobile-chord-label'].textContent = symbol;
+  }
+
+  /** @param {boolean} active */
+  setCustomMode(active) {
+    this.refs['custom-badge'].hidden = !active;
+    this.refs['reset-voicing-button'].hidden = !active;
   }
 
   /** @param {number} bpm */
