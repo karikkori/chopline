@@ -395,6 +395,15 @@ export class ChordView {
    */
   renderSequence(slots, assignments, activeSlotId) {
     this.refs['sequence-error'].textContent = '';
+    const rows = this.refs['sequence-rows'];
+    const scrollPositions = new Map();
+    rows.querySelectorAll('.sequence-row-scroll').forEach((scroller, index) => {
+      scrollPositions.set(scroller.getAttribute('data-bar') ?? String(index), scroller.scrollLeft);
+    });
+    const activeElement = document.activeElement;
+    const focusedStep = activeElement instanceof Element && rows.contains(activeElement)
+      ? activeElement.closest('.sequence-step')?.getAttribute('data-step') ?? null
+      : null;
     const slotMap = new Map(slots.map((slot, index) => [slot.id, { slot, index }]));
     const strip = this.refs['chord-slots'];
     strip.replaceChildren();
@@ -429,7 +438,6 @@ export class ChordView {
 
     const stepCount = assignments.length;
     const bars = Math.max(1, Math.round(stepCount / SEQUENCE_STEPS_PER_BAR));
-    const rows = this.refs['sequence-rows'];
     rows.replaceChildren();
     let activeSteps = 0;
 
@@ -437,6 +445,7 @@ export class ChordView {
       const row = element('div', 'sequence-row');
       const label = element('div', 'sequence-row-label', `${bar + 1}小節目`);
       const scroll = element('div', 'sequence-row-scroll');
+      scroll.dataset.bar = String(bar);
       const grid = element('div', 'sequence-grid');
       grid.setAttribute('role', 'group');
       grid.setAttribute('aria-label', `${bar + 1}小節のステップ`);
@@ -476,6 +485,12 @@ export class ChordView {
       rows.append(row);
     }
 
+    rows.querySelectorAll('.sequence-row-scroll').forEach((scroller) => {
+      scroller.scrollLeft = scrollPositions.get(scroller.getAttribute('data-bar')) ?? 0;
+    });
+    if (focusedStep !== null) {
+      rows.querySelector(`[data-step="${focusedStep}"]`)?.focus({ preventScroll: true });
+    }
     this.refs['sequence-length-label'].textContent = `16分音符 ／ 4/4 ／ ${bars}小節・${stepCount}ステップ`;
     this.refs['sequence-summary'].textContent = `${activeSteps}ステップ ／ ${bars}小節 ／ ${slots.length}コードスロット`;
     /** @type {HTMLButtonElement} */ (this.refs['add-slot-button']).disabled = slots.length >= 8;
