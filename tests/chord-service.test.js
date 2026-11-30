@@ -56,6 +56,18 @@ test('does not apply fifth omission to altered fifths', () => {
   assert.ok(generation.voicings.every((voicing) => voicing.midiNotes.some((note) => note % 12 === 8)));
 });
 
+test('exports MusicXML and ASCII TAB through the application boundary', () => {
+  const service = new ChordService();
+  const generation = service.generate({ chordName: 'G', includeRoot: true });
+  const composition = service.compose(generation, generation.voicings[0].id, { bpm: 120, durationBeats: 4, repeats: 1 });
+  const musicXml = service.exportMusicXml(composition);
+  const tab = service.exportTab(composition);
+  assert.match(musicXml.filename, /^chopline_G_rooted_120bpm\.musicxml$/);
+  assert.match(musicXml.content, /<score-partwise version="4\.0">/);
+  assert.match(tab.filename, /^chopline_G_rooted_120bpm\.tab\.txt$/);
+  assert.match(tab.content, /^Chopline — G \/ rooted/);
+});
+
 test('supports dependency injection for a future native host', () => {
   let parseCalls = 0;
   const service = new ChordService({

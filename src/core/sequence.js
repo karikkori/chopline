@@ -105,11 +105,11 @@ export function createSequenceComposition(steps, rawTiming = {}) {
     const events = [];
     for (let index = 0; index < noteOns.length; index += 1) {
       const noteOn = noteOns[index];
-      const nextSameNote = noteOns.slice(index + 1).find((candidate) => candidate.note === noteOn.note);
+      const nextNote = noteOns[index + 1];
       const desiredOffTick = noteOn.tick + gateTicks;
-      // A retrigger on the same pitch ends the previous note first. This avoids
-      // a late Note Off cutting a newer Note On while still allowing long tails.
-      const offTick = nextSameNote ? Math.min(desiredOffTick, nextSameNote.tick) : desiredOffTick;
+      // Each course is monophonic. The next fret change ends the previous note,
+      // which keeps MIDI, playback, and tablature physically consistent.
+      const offTick = nextNote ? Math.min(desiredOffTick, nextNote.tick) : desiredOffTick;
       events.push({ tick: noteOn.tick, type: 'noteOn', note: noteOn.note, velocity: timing.velocity });
       events.push({ tick: offTick, type: 'noteOff', note: noteOn.note, velocity: 0 });
     }

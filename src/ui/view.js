@@ -24,7 +24,7 @@ export class ChordView {
       'active-slot-label', 'chord-error', 'position-mode', 'root-badge', 'fifth-badge', 'omit-fifth', 'fifth-option-hint',
       'tempo-range', 'tempo-number', 'tempo-output', 'tempo-error', 'gate-ratio',
       'gate-output', 'note-duration', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
-      'single-preview-button', 'export-button',
+      'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
       'quality-label', 'chord-title', 'voicing-count', 'chord-slots', 'add-slot-button',
       'pattern-preset', 'clear-sequence-button', 'sequence-grid', 'sequence-summary',
       'sequence-error', 'fretboard', 'position-title', 'note-strip', 'voicing-list',
@@ -74,6 +74,8 @@ export class ChordView {
     refs['preview-button'].addEventListener('click', handlers.preview);
     refs['single-preview-button'].addEventListener('click', handlers.previewSingle);
     refs['export-button'].addEventListener('click', handlers.exportMidi);
+    refs['export-musicxml-button'].addEventListener('click', handlers.exportMusicXml);
+    refs['export-tab-button'].addEventListener('click', handlers.exportTab);
     refs['copy-midi-button'].addEventListener('click', handlers.copyMidi);
     refs['voicing-list'].addEventListener('change', handlers.voicingChange);
     refs['add-slot-button'].addEventListener('click', handlers.slotAdd);

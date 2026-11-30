@@ -21,13 +21,15 @@ export class ChordController {
    * @param {import('../application/chord-service.js').ChordService} dependencies.service
    * @param {import('../ports/audio-preview.js').AudioPreviewPort} dependencies.audio
    * @param {import('../ports/midi-file-sink.js').MidiFileSink} dependencies.midiSink
+   * @param {import('../ports/sheet-data-sink.js').SheetDataSink} dependencies.sheetSink
    * @param {{copy(text: string): Promise<void>}} dependencies.clipboard
    */
-  constructor({ view, service, audio, midiSink, clipboard }) {
+  constructor({ view, service, audio, midiSink, sheetSink, clipboard }) {
     this.view = view;
     this.service = service;
     this.audio = audio;
     this.midiSink = midiSink;
+    this.sheetSink = sheetSink;
     this.clipboard = clipboard;
     /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
     this.slots = [
@@ -71,6 +73,8 @@ export class ChordController {
       preview: () => this.preview(),
       previewSingle: () => this.previewSingle(),
       exportMidi: () => this.exportMidi(),
+      exportMusicXml: () => this.exportSheet('musicxml'),
+      exportTab: () => this.exportSheet('tab'),
       copyMidi: () => this.copyMidi(),
       slotAdd: () => this.addSlot(),
       slotRemove: (id) => this.removeSlot(id),
@@ -387,6 +391,41 @@ export class ChordController {
     } catch (error) {
       this.stopPlayback();
       this.view.showToast(error instanceof Error ? error.message : '試聴を開始できませんでした。', 'error');
+    }
+  }
+
+  sheetComposition() {
+    if (this.currentPage === 'sequence') return this.composition;
+    const slot = this.activeSlot();
+    if (!slot?.generation || !slot.voicingId) return null;
+    try {
+      const timing = this.view.readTiming();
+      return this.service.compose(slot.generation, slot.voicingId, {
+        bpm: timing.bpm,
+        durationBeats: timing.durationBeats,
+        repeats: 1,
+        gateRatio: timing.gateRatio,
+      });
+    } catch {
+      return null;
+    }
+  }
+
+  /** @param {'musicxml' | 'tab'} format */
+  exportSheet(format) {
+    const composition = this.sheetComposition();
+    if (!composition) {
+      this.view.showToast('楽譜を書き出すコードまたはシーケンスがありません。', 'error');
+      return;
+    }
+    try {
+      const output = format === 'musicxml'
+        ? this.service.exportMusicXml(composition)
+        : this.service.exportTab(composition);
+      this.sheetSink.save(output.content, output.filename, output.mime);
+      this.view.showToast(`${output.filename} を保存しました。`);
+    } catch (error) {
+      this.view.showToast(error instanceof Error ? error.message : '楽譜を書き出せませんでした。', 'error');
     }
   }
 

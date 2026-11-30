@@ -3,6 +3,7 @@ import { generateVoicings } from '../core/mandolin-voicings.js';
 import { createMidiComposition } from '../core/midi-composition.js';
 import { encodeMidiFile } from '../core/midi-file.js';
 import { createSequenceComposition, SEQUENCE_STEP_COUNT } from '../core/sequence.js';
+import { createAsciiTab, createMusicXml } from '../core/sheet-export.js';
 import { MandolinChordError } from '../core/errors.js';
 
 /**
@@ -17,6 +18,8 @@ export class ChordService {
    * @param {typeof createMidiComposition} [ports.createMidiComposition]
    * @param {typeof encodeMidiFile} [ports.encodeMidiFile]
    * @param {typeof createSequenceComposition} [ports.createSequenceComposition]
+   * @param {typeof createMusicXml} [ports.createMusicXml]
+   * @param {typeof createAsciiTab} [ports.createAsciiTab]
    */
   constructor(ports = {}) {
     this.parseChord = ports.parseChord ?? parseChord;
@@ -24,6 +27,8 @@ export class ChordService {
     this.createMidiComposition = ports.createMidiComposition ?? createMidiComposition;
     this.createSequenceComposition = ports.createSequenceComposition ?? createSequenceComposition;
     this.encodeMidiFile = ports.encodeMidiFile ?? encodeMidiFile;
+    this.createMusicXml = ports.createMusicXml ?? createMusicXml;
+    this.createAsciiTab = ports.createAsciiTab ?? createAsciiTab;
   }
 
   /**
@@ -88,6 +93,26 @@ export class ChordService {
       return { chord: slot.generation.chord, voicing };
     });
     return this.createSequenceComposition(steps, timing);
+  }
+
+  /** @param {ReturnType<ChordService['composeSequence']>} composition */
+  exportMusicXml(composition) {
+    const safeTitle = composition.title.replace(/[^A-Za-z0-9#b+-]+/g, '_');
+    return {
+      content: this.createMusicXml(composition),
+      filename: `chopline_${safeTitle}_${composition.bpm}bpm.musicxml`,
+      mime: 'application/vnd.recordare.musicxml+xml',
+    };
+  }
+
+  /** @param {ReturnType<ChordService['composeSequence']>} composition */
+  exportTab(composition) {
+    const safeTitle = composition.title.replace(/[^A-Za-z0-9#b+-]+/g, '_');
+    return {
+      content: this.createAsciiTab(composition),
+      filename: `chopline_${safeTitle}_${composition.bpm}bpm.tab.txt`,
+      mime: 'text/plain;charset=utf-8',
+    };
   }
 
   /** @param {ReturnType<ChordService['composeSequence']>} composition */

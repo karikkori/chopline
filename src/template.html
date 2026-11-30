@@ -23,7 +23,7 @@
       <div class="topbar-meta">
         <span class="live-dot" aria-hidden="true"></span>
         <span>Standalone prototype</span>
-        <span class="version">v0.4</span>
+        <span class="version">v0.5</span>
       </div>
     </header>
 
@@ -192,6 +192,20 @@
               <span>MIDIを保存</span>
             </button>
           </div>
+
+          <details class="sheet-export">
+            <summary>楽譜データを保存</summary>
+            <div class="sheet-export-options">
+              <button id="export-musicxml-button" type="button">
+                <strong>MusicXML</strong>
+                <span>五線譜＋TAB技術情報</span>
+              </button>
+              <button id="export-tab-button" type="button">
+                <strong>TABテキスト</strong>
+                <span>ASCIIタブラチュア</span>
+              </button>
+            </div>
+          </details>
         </form>
         <div class="rail-note">
           <span class="rail-note-line" aria-hidden="true"></span>

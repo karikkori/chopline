@@ -72,15 +72,17 @@ function createAudio() {
 function createController() {
   const view = createView();
   const audio = createAudio();
+  const sheetSink = { saves: [], save(content, filename, mime) { this.saves.push({ content, filename, mime }); } };
   const controller = new ChordController({
     view,
     service: new ChordService(),
     audio,
     midiSink: { save() {} },
+    sheetSink,
     clipboard: { async copy() {} },
   });
   controller.initialize();
-  return { view, audio, controller };
+  return { view, audio, sheetSink, controller };
 }
 
 test('initializes a playable four-step, two-chord sequence', () => {
@@ -149,6 +151,18 @@ test('page switching stops playback without changing the sequence', () => {
   assert.equal(controller.currentPage, 'sequence');
   assert.equal(controller.composition, composition);
   assert.ok(audio.stopCalls >= 1);
+});
+
+test('sheet export uses the single chord on the single page and the sequence on the sequencer page', () => {
+  const { sheetSink, controller } = createController();
+  controller.exportSheet('musicxml');
+  assert.match(sheetSink.saves[0].filename, /^chopline_G_rooted_120bpm\.musicxml$/);
+  assert.match(sheetSink.saves[0].content, /<work-title>G \/ rooted<\/work-title>/);
+
+  controller.handlePageChange('sequence');
+  controller.exportSheet('tab');
+  assert.match(sheetSink.saves[1].filename, /^chopline_G_D7_rooted_120bpm\.tab\.txt$/);
+  assert.match(sheetSink.saves[1].content, /^Chopline — G > D7 \/ rooted/);
 });
 
 test('invalid tempo disables sequence export and exposes an error state', () => {

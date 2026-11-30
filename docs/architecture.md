@@ -19,6 +19,7 @@ ChordService (application)
         |
         +--> AudioPreviewPort
         +--> MidiFileSink
+        +--> SheetDataSink
 ```
 
 依存は外側から内側へ向かう。`core/`、`application/`、`ports/` はDOM、Web Audio、Blob、ダウンロード、DAW APIを参照しない。
@@ -89,7 +90,7 @@ ChordService.composeSequence(
 )
 ```
 
-`createSequenceComposition`は1小節・4/4・16分音符の`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。同じ音の再トリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。
+`createSequenceComposition`は1小節・4/4・16分音符の`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。各コースは単音なので、次のトリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。
 
 ### 4. MIDIファイル出力
 
@@ -122,6 +123,17 @@ Web版は`WebAudioPreview`が実装する。ネイティブ版ではオフライ
 ```
 
 Web版は`BrowserMidiDownload`。JUCE版は`juce::FileOutputStream`などに置き換える。
+
+### 7. 楽譜データ保存ポート
+
+```js
+/**
+ * @typedef {object} SheetDataSink
+ * @property {(content: string, filename: string, mime: string) => void} save
+ */
+```
+
+`createMusicXml`は五線譜の音名・音価・4ボイスと、TABの弦番号・フレットを同じMusicXML 4.0に含める。`createAsciiTab`は16分音符グリッドのテキストTABを生成する。単体／シーケンスのどちらを書き出すかはControllerがページ状態に応じて決め、Coreは`MidiComposition`だけを受け取る。
 
 ## 状態の責務
 
