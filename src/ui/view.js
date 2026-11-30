@@ -30,7 +30,11 @@ export class ChordView {
       'bar-ruler', 'beat-ruler', 'sequence-grid', 'sequence-summary',
       'sequence-error', 'fretboard', 'position-title', 'note-strip', 'voicing-list',
       'midi-details', 'midi-summary', 'midi-description', 'midi-json',
-      'copy-midi-button', 'toast',
+      'copy-midi-button', 'toast', 'control-rail', 'control-rail-home', 'control-dialog',
+      'control-dialog-content', 'control-dialog-close', 'close-control-sheet', 'done-control-sheet',
+      'advanced-settings', 'mobile-edit-button', 'mobile-chord-label', 'mobile-preview-button',
+      'mobile-save-button', 'save-dialog', 'mobile-save-midi', 'mobile-save-musicxml',
+      'mobile-save-tab', 'mobile-save-cancel',
     ];
     /** @type {Record<string, HTMLElement>} */
     this.refs = {};
@@ -41,6 +45,50 @@ export class ChordView {
     }
     /** @type {ReturnType<typeof setTimeout> | undefined} */
     this.toastTimer = undefined;
+    this.mobileMedia = matchMedia('(max-width: 780px)');
+    this.handleMobileMediaChange = () => this.syncMobileControls();
+    this.mobileMedia.addEventListener('change', this.handleMobileMediaChange);
+    this.syncMobileControls();
+  }
+
+  syncMobileControls() {
+    const mobile = this.mobileMedia.matches;
+    const rail = this.refs['control-rail'];
+    const home = this.refs['control-rail-home'];
+    const content = this.refs['control-dialog-content'];
+    const dialog = /** @type {HTMLDialogElement} */ (this.refs['control-dialog']);
+    const saveDialog = /** @type {HTMLDialogElement} */ (this.refs['save-dialog']);
+    const advanced = /** @type {HTMLDetailsElement} */ (this.refs['advanced-settings']);
+
+    if (mobile) {
+      if (rail.parentElement !== content) content.append(rail);
+      home.hidden = true;
+      advanced.open = false;
+    } else {
+      if (rail.parentElement !== home) home.append(rail);
+      home.hidden = false;
+      advanced.open = true;
+      if (dialog.open) dialog.close();
+      if (saveDialog.open) saveDialog.close();
+    }
+  }
+
+  openControlSheet() {
+    if (!this.mobileMedia.matches) return;
+    /** @type {HTMLDialogElement} */ (this.refs['control-dialog']).showModal();
+  }
+
+  closeControlSheet() {
+    /** @type {HTMLDialogElement} */ (this.refs['control-dialog']).close();
+  }
+
+  openSaveDialog() {
+    if (!this.mobileMedia.matches) return;
+    /** @type {HTMLDialogElement} */ (this.refs['save-dialog']).showModal();
+  }
+
+  closeSaveDialog() {
+    /** @type {HTMLDialogElement} */ (this.refs['save-dialog']).close();
   }
 
   /** @param {Record<string, (...args: any[]) => void>} handlers */
@@ -75,9 +123,22 @@ export class ChordView {
     refs['sequence-bars'].addEventListener('change', handlers.barsChange);
     refs['preview-button'].addEventListener('click', handlers.preview);
     refs['single-preview-button'].addEventListener('click', handlers.previewSingle);
+    refs['mobile-preview-button'].addEventListener('click', handlers.mobilePreview);
+    refs['mobile-edit-button'].addEventListener('click', () => this.openControlSheet());
+    refs['close-control-sheet'].addEventListener('click', () => this.closeControlSheet());
+    refs['done-control-sheet'].addEventListener('click', () => this.closeControlSheet());
+    refs['control-dialog-close'].addEventListener('click', () => this.closeControlSheet());
+    refs['control-dialog'].addEventListener('click', (event) => {
+      if (event.target === refs['control-dialog']) this.closeControlSheet();
+    });
+    refs['mobile-save-button'].addEventListener('click', () => this.openSaveDialog());
+    refs['mobile-save-cancel'].addEventListener('click', () => this.closeSaveDialog());
     refs['export-button'].addEventListener('click', handlers.exportMidi);
     refs['export-musicxml-button'].addEventListener('click', handlers.exportMusicXml);
     refs['export-tab-button'].addEventListener('click', handlers.exportTab);
+    refs['mobile-save-midi'].addEventListener('click', () => { handlers.exportMidi(); this.closeSaveDialog(); });
+    refs['mobile-save-musicxml'].addEventListener('click', () => { handlers.exportMusicXml(); this.closeSaveDialog(); });
+    refs['mobile-save-tab'].addEventListener('click', () => { handlers.exportTab(); this.closeSaveDialog(); });
     refs['copy-midi-button'].addEventListener('click', handlers.copyMidi);
     refs['voicing-list'].addEventListener('change', handlers.voicingChange);
     refs['add-slot-button'].addEventListener('click', handlers.slotAdd);
@@ -145,6 +206,7 @@ export class ChordView {
     document.querySelectorAll('[data-page-panel]').forEach((panel) => {
       panel.hidden = panel.getAttribute('data-page-panel') !== page;
     });
+    this.refs['mobile-save-midi'].hidden = page !== 'sequence';
   }
 
   /** @param {number} bpm @param {number} durationBeats @param {number} gateRatio */
@@ -203,6 +265,7 @@ export class ChordView {
   /** @param {string} symbol */
   setBuiltChord(symbol) {
     this.refs['built-chord'].textContent = symbol;
+    this.refs['mobile-chord-label'].textContent = symbol;
   }
 
   /** @param {number} bpm */
@@ -474,6 +537,7 @@ export class ChordView {
     };
     if (mode === 'sequence' || !playing) update('preview-button', '停止する', '試聴する');
     if (mode === 'single' || !playing) update('single-preview-button', '停止する', 'このコードを試聴');
+    update('mobile-preview-button', '停止', '試聴');
   }
 
   /** @param {string} message @param {'info' | 'error'} [type] */

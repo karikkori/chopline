@@ -31,5 +31,10 @@ test('structured chord builder and 16-step sequencer replace free chord input', 
   assert.ok(html.includes('id="omit-fifth"'));
   assert.ok(html.includes('id="export-musicxml-button"'));
   assert.ok(html.includes('id="export-tab-button"'));
+  assert.ok(html.includes('id="control-dialog"'));
+  assert.ok(html.includes('id="mobile-preview-button"'));
+  assert.ok(html.includes('id="advanced-settings"'));
+  assert.ok(html.includes('id="save-dialog"'));
+  assert.ok(html.includes('class="mobile-actionbar"'));
   assert.ok(!html.includes('id="chord-name"'));
 });

@@ -74,6 +74,7 @@ export class ChordController {
       voicingChange: (event) => this.handleVoicingChange(event),
       preview: () => this.preview(),
       previewSingle: () => this.previewSingle(),
+      mobilePreview: () => this.mobilePreview(),
       exportMidi: () => this.exportMidi(),
       exportMusicXml: () => this.exportSheet('musicxml'),
       exportTab: () => this.exportSheet('tab'),
@@ -363,6 +364,21 @@ export class ChordController {
     });
     this.view.renderSelection(voicing);
     this.refreshTiming(false);
+  }
+
+  mobilePreview() {
+    if (this.currentPage === 'single') {
+      if (!this.activeSlot()?.generation) {
+        this.view.showToast('試聴できるコードを選択してください。', 'error');
+        return;
+      }
+      return this.previewSingle();
+    }
+    if (!this.composition) {
+      this.view.showToast('試聴できるシーケンスを配置してください。', 'error');
+      return;
+    }
+    return this.preview();
   }
 
   async preview() {

@@ -226,6 +226,22 @@ test('single-chord preview uses the shared note value', async () => {
   await pending;
 });
 
+test('mobile preview follows the active page', async () => {
+  const { view, audio, controller } = createController();
+  const singlePending = view.handlers.mobilePreview();
+  assert.equal(audio.playCalls[0].title, 'G / rooted');
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await singlePending;
+
+  controller.handlePageChange('sequence');
+  const sequencePending = view.handlers.mobilePreview();
+  assert.equal(audio.playCalls[1].title, 'G > D7 / rooted');
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await sequencePending;
+});
+
 test('preview receives the exact sequence composition and cancellation ignores late completion', async () => {
   const { view, audio, controller } = createController();
   const composition = controller.composition;

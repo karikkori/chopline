@@ -138,7 +138,7 @@ Web版は`BrowserMidiDownload`。JUCE版は`juce::FileOutputStream`などに置�
 ## 状態の責務
 
 - `ChordController`: コードスロット、16ステップの配置、選択ボイシング、MIDI composition、試聴状態を保持。
-- `ChordView`: DOMの読み取りと描画、エラー表示、ボタン状態、単体／シーケンサーのページ表示のみ。
+- `ChordView`: DOMの読み取りと描画、エラー表示、ボタン状態、単体／シーケンサーのページ表示、スマホ用の編集シート／保存ダイアログ表示のみ。
 - `ChordService`: 入力の検証とコア処理の調整。
 - `Core`: 決定的な音楽・MIDI処理。グローバル状態を持たない。
 
