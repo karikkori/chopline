@@ -1,5 +1,6 @@
 import { DEFAULT_TIMING, TUNING } from './constants.js';
 import { MandolinChordError } from './errors.js';
+import { arpeggioSummary, assertArpeggioDirection, chordPlucks, plucksToNoteEvents } from './arpeggio.js';
 
 export const SEQUENCE_STEPS_PER_BAR = 16;
 
@@ -7,6 +8,7 @@ export const SEQUENCE_STEPS_PER_BAR = 16;
  * @typedef {object} SequenceStep
  * @property {ReturnType<import('./chord-parser.js').parseChord>} chord
  * @property {import('./mandolin-voicings.js').Voicing} voicing
+ * @property {'none' | 'up' | 'down' | 'updown'} [arpeggio] Per-step arpeggio direction.
  */
 
 /** @param {unknown} value @param {string} name @param {number} min @param {number} max */
@@ -69,6 +71,7 @@ export function createSequenceComposition(steps, rawTiming = {}) {
         || step.voicing.midiNotes.some((note) => !Number.isInteger(note) || note < 0 || note > 127)) {
       throw new MandolinChordError('INVALID_SEQUENCE_STEP', 'シーケンスのコードまたはボイシングが不正です。');
     }
+    assertArpeggioDirection(step.arpeggio ?? 'none');
   }
 
   const rootModes = new Set(steps.filter(Boolean).map((step) => step.voicing.rootIncluded ? 'rooted' : 'rootless'));
@@ -88,36 +91,31 @@ export function createSequenceComposition(steps, rawTiming = {}) {
     }
   }
 
-  const tracks = TUNING.map((string, courseIndex) => {
-    /** @type {{tick: number, note: number}[]} */
-    const noteOns = [];
-    for (let repeat = 0; repeat < timing.repeats; repeat += 1) {
-      for (let stepIndex = 0; stepIndex < steps.length; stepIndex += 1) {
-        const step = steps[stepIndex];
-        if (!step) continue;
-        noteOns.push({
-          tick: (repeat * steps.length + stepIndex) * stepTicks,
-          note: step.voicing.midiNotes[courseIndex],
-        });
-      }
+  /** @type {{tick: number, offTick: number, note: number, velocity: number}[][]} */
+  const plucksByCourse = TUNING.map(() => []);
+  for (let repeat = 0; repeat < timing.repeats; repeat += 1) {
+    for (let stepIndex = 0; stepIndex < steps.length; stepIndex += 1) {
+      const step = steps[stepIndex];
+      if (!step) continue;
+      const coursePlucks = chordPlucks(
+        step.voicing.midiNotes,
+        step.arpeggio ?? 'none',
+        (repeat * steps.length + stepIndex) * stepTicks,
+        noteTicks,
+        timing.gateRatio,
+        timing.velocity,
+      );
+      coursePlucks.forEach((plucks, courseIndex) => plucksByCourse[courseIndex].push(...plucks));
     }
-    noteOns.sort((a, b) => a.tick - b.tick || a.note - b.note);
+  }
 
-    /** @type {import('./midi-composition.js').MidiNoteEvent[]} */
-    const events = [];
-    for (let index = 0; index < noteOns.length; index += 1) {
-      const noteOn = noteOns[index];
-      const nextNote = noteOns[index + 1];
-      const desiredOffTick = noteOn.tick + gateTicks;
-      // Each course is monophonic. The next fret change ends the previous note,
-      // which keeps MIDI, playback, and tablature physically consistent.
-      const offTick = nextNote ? Math.min(desiredOffTick, nextNote.tick) : desiredOffTick;
-      events.push({ tick: noteOn.tick, type: 'noteOn', note: noteOn.note, velocity: timing.velocity });
-      events.push({ tick: offTick, type: 'noteOff', note: noteOn.note, velocity: 0 });
-    }
-    events.sort((a, b) => a.tick - b.tick || (a.type === 'noteOff' ? -1 : 1));
-    return { name: `${string.name} Course`, channel: courseIndex, events };
-  });
+  const tracks = TUNING.map((string, courseIndex) => ({
+    name: `${string.name} Course`,
+    channel: courseIndex,
+    // Each course is monophonic: a new onset ends the previous note, which
+    // keeps MIDI, playback, and tablature physically consistent.
+    events: plucksToNoteEvents(plucksByCourse[courseIndex]),
+  }));
 
   const totalTicks = Math.max(
     sequenceTicks * timing.repeats,
@@ -145,6 +143,7 @@ export function createSequenceComposition(steps, rawTiming = {}) {
     stepTicks,
     repeats: timing.repeats,
     velocity: timing.velocity,
+    arpeggio: arpeggioSummary(steps.filter(Boolean).map((step) => step.arpeggio ?? 'none')),
     totalTicks,
     markers,
     tracks,

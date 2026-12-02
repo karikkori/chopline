@@ -33,6 +33,7 @@ export const DEFAULT_TIMING = Object.freeze({
   gateRatio: 0.9,
   velocity: 96,
   ppq: PPQ,
+  arpeggioDirection: 'none',
 });
 
 /**

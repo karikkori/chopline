@@ -71,6 +71,14 @@ test('MusicXML keeps multi-bar measure structure and clean chord directions', ()
   assert.doesNotMatch(xml, /<words>0\d\.\d+:/);
 });
 
+test('arpeggio direction is annotated in sheet exports', () => {
+  const xml = createMusicXml(single('G', { durationBeats: 2, arpeggioDirection: 'updown' }));
+  assert.match(xml, /<words>アルペジオ 往復<\/words>/);
+  const tab = createAsciiTab(single('G', { durationBeats: 2, arpeggioDirection: 'down' }));
+  assert.match(tab, /^Arpeggio: 下行$/m);
+  assert.doesNotMatch(createMusicXml(single()), /アルペジオ/);
+});
+
 test('ASCII TAB outputs four string lines, fret numbers, and chord names', () => {
   const tab = createAsciiTab(single());
   assert.match(tab, /^Chopline — Cmaj7\(9\) \/ rooted/);

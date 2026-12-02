@@ -1,6 +1,7 @@
 import { renderFretboard } from './fretboard-diagram.js';
 import { buildChordSymbol, getTensionOptions, selectionFromChord, supportsFifthOmission } from '../core/chord-builder.js';
 import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
+import { ARPEGGIO_LABELS } from '../core/arpeggio.js';
 
 const SLOT_COLORS = ['#e7b44a', '#9fc3af', '#9bb9c9', '#d6a08c', '#b8a8cf', '#d3c47f', '#8fb8b1', '#c3a17a'];
 
@@ -23,7 +24,7 @@ export class ChordView {
       'chord-form', 'chord-root', 'chord-base', 'chord-tension', 'built-chord',
       'active-slot-label', 'chord-error', 'position-mode', 'root-badge', 'fifth-badge', 'omit-fifth', 'bass-tone', 'fifth-option-hint',
       'tempo-range', 'tempo-number', 'tempo-output', 'tempo-error', 'gate-ratio',
-      'gate-output', 'note-duration', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
+      'gate-output', 'note-duration', 'arpeggio-direction', 'repeats', 'timing-summary', 'single-timing-summary', 'preview-button',
       'single-preview-button', 'export-button', 'export-musicxml-button', 'export-tab-button',
       'quality-label', 'chord-title', 'voicing-count', 'custom-badge', 'reset-voicing-button', 'chord-slots', 'add-slot-button',
       'pattern-preset', 'clear-sequence-button', 'sequence-bars', 'sequence-length-label',
@@ -123,6 +124,7 @@ export class ChordView {
     refs['tempo-number'].addEventListener('change', handlers.tempoNumber);
     refs['gate-ratio'].addEventListener('input', handlers.timingChange);
     refs['note-duration'].addEventListener('change', handlers.timingChange);
+    refs['arpeggio-direction'].addEventListener('change', handlers.arpeggioChange);
     refs.repeats.addEventListener('change', handlers.timingChange);
     refs['sequence-bars'].addEventListener('change', handlers.barsChange);
     refs['preview-button'].addEventListener('click', handlers.preview);
@@ -174,9 +176,19 @@ export class ChordView {
     });
 
     refs['sequence-rows'].addEventListener('click', (event) => {
+      if (/** @type {Element} */ (event.target).closest('[data-step-arpeggio]')) return;
       const target = /** @type {HTMLElement} */ (event.target).closest('[data-step]');
       if (!target) return;
       handlers.stepToggle(Number(target.getAttribute('data-step')));
+    });
+
+    refs['sequence-rows'].addEventListener('change', (event) => {
+      const target = /** @type {HTMLElement} */ (event.target).closest('[data-step-arpeggio]');
+      if (!target) return;
+      handlers.stepArpeggioChange(
+        Number(target.getAttribute('data-step-arpeggio')),
+        /** @type {HTMLSelectElement} */ (target).value,
+      );
     });
 
     refs['chord-form'].querySelectorAll('[data-chord]').forEach((button) => {
@@ -210,6 +222,7 @@ export class ChordView {
       bars: Number(/** @type {HTMLSelectElement} */ (this.refs['sequence-bars']).value),
       repeats: Number(/** @type {HTMLSelectElement} */ (this.refs.repeats).value),
       gateRatio: Number(/** @type {HTMLInputElement} */ (this.refs['gate-ratio']).value) / 100,
+      arpeggioDirection: /** @type {HTMLSelectElement} */ (this.refs['arpeggio-direction']).value,
     };
   }
 
@@ -409,8 +422,9 @@ export class ChordView {
    * @param {{id: string, symbol: string}[]} slots
    * @param {readonly (string | null)[]} assignments
    * @param {string} activeSlotId
+   * @param {{defaultDirection?: string, stepDirections?: readonly (string | null)[]}} [arpeggio]
    */
-  renderSequence(slots, assignments, activeSlotId) {
+  renderSequence(slots, assignments, activeSlotId, arpeggio = {}) {
     this.refs['sequence-error'].textContent = '';
     const rows = this.refs['sequence-rows'];
     const scrollPositions = new Map();
@@ -419,8 +433,13 @@ export class ChordView {
     });
     const activeElement = document.activeElement;
     const focusedStep = activeElement instanceof Element && rows.contains(activeElement)
-      ? activeElement.closest('.sequence-step')?.getAttribute('data-step') ?? null
+      ? activeElement.closest('[data-step]')?.getAttribute('data-step') ?? null
       : null;
+    const focusedArpeggio = activeElement instanceof Element && rows.contains(activeElement)
+      ? activeElement.closest('[data-step-arpeggio]')?.getAttribute('data-step-arpeggio') ?? null
+      : null;
+    const defaultDirection = arpeggio.defaultDirection ?? 'none';
+    const stepDirections = arpeggio.stepDirections ?? [];
     const slotMap = new Map(slots.map((slot, index) => [slot.id, { slot, index }]));
     const strip = this.refs['chord-slots'];
     strip.replaceChildren();
@@ -480,21 +499,43 @@ export class ChordView {
         const stepIndex = bar * SEQUENCE_STEPS_PER_BAR + stepInBar;
         const slotId = assignments[stepIndex];
         const entry = slotId ? slotMap.get(slotId) : undefined;
-        const step = element('button', `sequence-step${entry ? ' is-active' : ''}${stepInBar === 0 ? ' is-bar-start' : ''}${stepInBar % 4 === 0 ? ' is-beat-start' : ''}`);
+        const cell = element('div', `sequence-step${entry ? ' is-active' : ''}${stepInBar === 0 ? ' is-bar-start' : ''}${stepInBar % 4 === 0 ? ' is-beat-start' : ''}`);
+        if (entry) {
+          activeSteps += 1;
+          cell.style.setProperty('--slot-color', SLOT_COLORS[entry.index % SLOT_COLORS.length]);
+        }
+        const step = element('button', 'step-main');
         step.type = 'button';
         step.dataset.step = String(stepIndex);
         step.setAttribute('aria-pressed', String(Boolean(entry)));
         step.title = `${bar + 1}小節${stepInBar + 1}ステップ ${entry?.slot.symbol ?? '休符'}`;
-        if (entry) {
-          activeSteps += 1;
-          step.style.setProperty('--slot-color', SLOT_COLORS[entry.index % SLOT_COLORS.length]);
-        }
         step.append(
           element('span', 'step-number', `${bar + 1}.${stepInBar + 1}`),
           element('span', 'step-slot', entry ? slotLetter(entry.index) : '—'),
           element('span', 'step-chord', entry?.slot.symbol ?? '休符'),
         );
-        grid.append(step);
+
+        const arpeggioSelect = element('select', 'step-arpeggio');
+        arpeggioSelect.dataset.stepArpeggio = String(stepIndex);
+        arpeggioSelect.setAttribute('aria-label', `${bar + 1}小節${stepInBar + 1}ステップのアルペジオ`);
+        for (const [value, label] of [
+          ['inherit', '既定'],
+          ['none', '同時'],
+          ['up', '↑'],
+          ['down', '↓'],
+          ['updown', '↕'],
+        ]) {
+          const option = element('option', '', label);
+          option.value = value;
+          arpeggioSelect.append(option);
+        }
+        const override = stepDirections[stepIndex] ?? null;
+        arpeggioSelect.value = override ?? 'inherit';
+        arpeggioSelect.disabled = !entry;
+        const effective = override ?? defaultDirection;
+        arpeggioSelect.title = `アルペジオ ${ARPEGGIO_LABELS[effective] ?? '同時'}（${override ? 'ステップ個別' : '既定に従う'}）`;
+        cell.append(step, arpeggioSelect);
+        grid.append(cell);
       }
 
       scroll.append(grid, beatRuler);
@@ -507,6 +548,8 @@ export class ChordView {
     });
     if (focusedStep !== null) {
       rows.querySelector(`[data-step="${focusedStep}"]`)?.focus({ preventScroll: true });
+    } else if (focusedArpeggio !== null) {
+      rows.querySelector(`[data-step-arpeggio="${focusedArpeggio}"]`)?.focus({ preventScroll: true });
     }
     this.refs['sequence-length-label'].textContent = `16分音符 ／ 4/4 ／ ${bars}小節・${stepCount}ステップ`;
     this.refs['sequence-summary'].textContent = `${activeSteps}ステップ ／ ${bars}小節 ／ ${slots.length}コードスロット`;
@@ -540,8 +583,12 @@ export class ChordView {
       0,
     );
     this.refs['sequence-error'].textContent = '';
+    const arpeggio = (composition.arpeggio?.directions ?? [])
+      .map((direction) => ARPEGGIO_LABELS[direction] ?? direction)
+      .filter((label) => label !== '同時')
+      .join(' / ');
     this.refs['midi-summary'].textContent = `${composition.bpm} BPM ／ ${composition.duration.beats}拍 ／ ${composition.sequenceBars ?? 1}小節 ／ ${composition.sequenceSteps ?? 1} steps ／ ${composition.totalTicks} ticks`;
-    this.refs['midi-description'].textContent = `Format ${composition.format} · PPQ ${composition.ppq} · ゲート ${composition.duration.gateTicks} ticks · 全体 ${seconds.toFixed(2)}秒 · Note On ${noteOnCount}`;
+    this.refs['midi-description'].textContent = `Format ${composition.format} · PPQ ${composition.ppq} · ゲート ${composition.duration.gateTicks} ticks · 全体 ${seconds.toFixed(2)}秒 · Note On ${noteOnCount}${arpeggio ? ` · アルペジオ ${arpeggio}` : ''}`;
     this.refs['midi-json'].textContent = JSON.stringify(composition, null, 2);
     /** @type {HTMLInputElement} */ (this.refs['gate-ratio']).value = String(Math.round(composition.duration.gateRatio * 100));
     this.refs['gate-output'].textContent = `${Math.round(composition.duration.gateRatio * 100)}%`;

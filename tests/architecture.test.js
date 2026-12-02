@@ -8,6 +8,7 @@ test('core and application layers do not depend on browser APIs', async () => {
   const files = [
     'src/core/constants.js',
     'src/core/errors.js',
+    'src/core/arpeggio.js',
     'src/core/chord-parser.js',
     'src/core/mandolin-voicings.js',
     'src/core/midi-composition.js',

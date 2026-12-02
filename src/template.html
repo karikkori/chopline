@@ -23,7 +23,7 @@
       <div class="topbar-meta">
         <span class="live-dot" aria-hidden="true"></span>
         <span>Standalone prototype</span>
-        <span class="version">v0.11.0</span>
+        <span class="version">v0.12.0</span>
       </div>
     </header>
 
@@ -180,6 +180,19 @@
                 </select>
               </div>
               <p class="field-hint">シーケンスの各ノートと単体試聴に適用します。</p>
+            </div>
+
+            <div class="arpeggio-field">
+              <label class="field-label" for="arpeggio-direction">アルペジオ</label>
+              <div class="select-wrap">
+                <select id="arpeggio-direction" name="arpeggioDirection">
+                  <option value="none" selected>なし（同時に鳴らす）</option>
+                  <option value="up">上行（低いコースから）</option>
+                  <option value="down">下行（高いコースから）</option>
+                  <option value="updown">往復（低→高→低）</option>
+                </select>
+              </div>
+              <p class="field-hint">単体試聴の既定値です。シーケンサーではステップごとに上書きできます。</p>
             </div>
 
             <p id="single-timing-summary" class="timing-summary single-only">1音 1.00 秒 ／ 発音 0.90 秒</p>

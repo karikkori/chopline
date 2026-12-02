@@ -111,6 +111,43 @@ test('rejects empty, malformed, and invalid sequences', () => {
   assert.throws(() => createSequenceComposition(steps, { durationBeats: 0.1 }), MandolinChordError);
 });
 
+test('per-step arpeggio directions stagger onsets without changing step positions', () => {
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
+  steps[0] = { ...step('G'), arpeggio: 'up' };
+  steps[4] = { ...step('D7'), arpeggio: 'down' };
+  steps[8] = { ...step('Am7'), arpeggio: 'updown' };
+  steps[12] = step('Fmaj7');
+  const composition = createSequenceComposition(steps, { durationBeats: 1, gateRatio: 1 });
+
+  assert.deepEqual([...composition.arpeggio.directions], ['up', 'down', 'updown', 'none']);
+  assert.deepEqual(composition.markers.map((marker) => marker.tick), [0, 480, 960, 1440]);
+  assert.equal(composition.sequenceTicks, 1920);
+  assert.equal(composition.totalTicks, 1920);
+
+  // G course (index 0): first in "up", last in "down", first in "updown".
+  assert.deepEqual(
+    composition.tracks[0].events.filter((event) => event.type === 'noteOn').map((event) => event.tick),
+    [0, 768, 960, 1440],
+  );
+  // E course (index 3): last in "up", first in "down", middle of "updown".
+  assert.deepEqual(
+    composition.tracks[3].events.filter((event) => event.type === 'noteOn').map((event) => event.tick),
+    [288, 480, 1164, 1440],
+  );
+  for (const track of composition.tracks) {
+    const noteOns = track.events.filter((event) => event.type === 'noteOn');
+    const noteOffs = track.events.filter((event) => event.type === 'noteOff');
+    assert.equal(noteOffs.length, noteOns.length);
+    assert.ok(track.events.every((event, index) => index === 0 || event.tick >= track.events[index - 1].tick));
+  }
+});
+
+test('rejects an invalid per-step arpeggio direction', () => {
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
+  steps[0] = { ...step('G'), arpeggio: 'zigzag' };
+  assert.throws(() => createSequenceComposition(steps), MandolinChordError);
+});
+
 test('sequence output is accepted by the Standard MIDI File encoder', () => {
   const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[0] = step('G');

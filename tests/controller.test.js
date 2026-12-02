@@ -23,6 +23,7 @@ function createView() {
     tempo: '120',
     gateRatio: 90,
     noteDuration: 2,
+    arpeggioDirection: 'none',
     bars: 1,
     repeats: 1,
     chordName: 'G',
@@ -34,7 +35,7 @@ function createView() {
     handlers,
     bind(value) { Object.assign(handlers, value); },
     readChordRequest() { return { chordName: view.chordName, includeRoot: view.includeRoot, omitFifth: view.omitFifth, bassTone: view.bassTone, positionMode: view.positionMode }; },
-    readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, bars: view.bars, repeats: view.repeats, gateRatio: view.gateRatio / 100 }; },
+    readTiming() { return { bpm: Number(view.tempo), durationBeats: view.noteDuration, bars: view.bars, repeats: view.repeats, gateRatio: view.gateRatio / 100, arpeggioDirection: view.arpeggioDirection }; },
     renderSingleTimingSummary(bpm, durationBeats, gateRatio) { view.singleTiming = { bpm, durationBeats, gateRatio }; },
     setPage(page) { view.page = page; },
     setSinglePreviewEnabled(enabled) { view.singlePreviewEnabled = enabled; },
@@ -296,4 +297,55 @@ test('preview receives the exact sequence composition and cancellation ignores l
   assert.equal(controller.playing, false);
   assert.equal(controller.playTimer, undefined);
   assert.equal(view.calls.playing.at(-1), false);
+});
+
+test('global arpeggio applies to the sequence and single-chord preview', async () => {
+  const { view, audio, controller } = createController();
+  view.arpeggioDirection = 'up';
+  view.handlers.arpeggioChange();
+  assert.equal(controller.arpeggioDirection, 'up');
+  assert.deepEqual([...controller.composition.arpeggio.directions], ['up']);
+  assert.deepEqual(controller.composition.tracks.map((track) => track.events[0].tick), [0, 192, 384, 576]);
+
+  const pending = controller.previewSingle();
+  assert.deepEqual(audio.playCalls[0].tracks.map((track) => track.events[0].tick), [0, 192, 384, 576]);
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await pending;
+});
+
+test('steps can override or inherit the global arpeggio direction', async () => {
+  const { view, audio, controller } = createController();
+  view.arpeggioDirection = 'up';
+  view.handlers.arpeggioChange();
+
+  const pending = controller.handleStepArpeggioChange(4, 'down');
+  assert.equal(controller.stepArpeggio[4], 'down');
+  assert.deepEqual([...controller.composition.arpeggio.directions], ['up', 'down']);
+  assert.ok(controller.composition.tracks[0].events.some((event) => event.tick === 1056));
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await pending;
+
+  view.arpeggioDirection = 'none';
+  view.handlers.arpeggioChange();
+  assert.deepEqual([...controller.composition.arpeggio.directions], ['none', 'down']);
+
+  const reset = controller.handleStepArpeggioChange(4, 'inherit');
+  assert.equal(controller.stepArpeggio[4], null);
+  assert.deepEqual([...controller.composition.arpeggio.directions], ['none']);
+  assert.equal(controller.composition.tracks[0].events[0].tick, 0);
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  await reset;
+});
+
+test('clearing the sequence also clears per-step arpeggio overrides', () => {
+  const { view, audio, controller } = createController();
+  void controller.handleStepArpeggioChange(0, 'updown');
+  controller.stopPlayback();
+  audio.resolvePlay(1);
+  view.handlers.sequenceClear();
+  assert.ok(controller.stepArpeggio.every((value) => value === null));
+  assert.equal(controller.composition, null);
 });

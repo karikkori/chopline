@@ -68,6 +68,30 @@ test('exports MusicXML and ASCII TAB through the application boundary', () => {
   assert.match(tab.content, /^Chopline — G \/ rooted/);
 });
 
+test('passes arpeggio directions through the application boundary', () => {
+  const service = new ChordService();
+  const generation = service.generate({ chordName: 'G', includeRoot: true });
+  const single = service.compose(generation, generation.voicings[0].id, {
+    durationBeats: 2,
+    arpeggioDirection: 'down',
+  });
+  assert.deepEqual([...single.arpeggio.directions], ['down']);
+  assert.deepEqual(single.tracks.map((track) => track.events[0].tick), [576, 384, 192, 0]);
+
+  const slots = [{ id: 'a', generation, voicingId: generation.voicings[0].id }];
+  const assignments = Array(16).fill(null);
+  [0, 4].forEach((index) => { assignments[index] = 'a'; });
+  const sequence = service.composeSequence(
+    slots,
+    assignments,
+    { durationBeats: 1 },
+    ['up', 'none'],
+  );
+  assert.deepEqual([...sequence.arpeggio.directions], ['up', 'none']);
+  assert.equal(sequence.tracks[0].events[0].tick, 0);
+  assert.equal(sequence.tracks[0].events[2].tick, 480);
+});
+
 test('supports dependency injection for a future native host', () => {
   let parseCalls = 0;
   const service = new ChordService({

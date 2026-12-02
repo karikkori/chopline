@@ -1,6 +1,7 @@
 import { TUNING, midiNoteName } from './constants.js';
 import { parseChord } from './chord-parser.js';
 import { spellMidiNote } from './note-spelling.js';
+import { ARPEGGIO_LABELS } from './arpeggio.js';
 
 /** @param {string} value */
 function xmlEscape(value) {
@@ -15,6 +16,14 @@ function xmlEscape(value) {
 /** @param {string} text */
 function markerSymbol(text) {
   return text.replace(/^\d+(?:\.\d+)?:\s*/, '').replace(/\s+\((?:rooted|rootless)\)$/, '');
+}
+
+/** @param {import('./midi-composition.js').MidiComposition} composition */
+function arpeggioLabel(composition) {
+  const directions = (composition.arpeggio?.directions ?? [])
+    .filter((direction) => direction !== 'none')
+    .map((direction) => ARPEGGIO_LABELS[direction] ?? direction);
+  return directions.join(' / ');
 }
 
 /**
@@ -166,6 +175,7 @@ export function createMusicXml(composition) {
   const measureTicks = 4 * ppq;
   const measureCount = Math.ceil(composition.totalTicks / measureTicks);
   const intervals = composition.tracks.map(noteIntervals);
+  const arpeggioWords = arpeggioLabel(composition);
   const tuning = [...TUNING].reverse().map((string) => (
     `<string-tuning><line>${string.course}</line><tuning-step>${string.name[0]}</tuning-step><tuning-octave>${Math.floor(string.midi / 12) - 1}</tuning-octave></string-tuning>`
   )).join('');
@@ -185,6 +195,15 @@ export function createMusicXml(composition) {
         `<staff-details><staff-lines>4</staff-lines>${tuning}</staff-details>`,
         '</attributes>',
       );
+      if (arpeggioWords) {
+        lines.push(
+          '<direction placement="above">',
+          '<direction-type>',
+          `<words>${xmlEscape(`アルペジオ ${arpeggioWords}`)}</words>`,
+          '</direction-type>',
+          '</direction>',
+        );
+      }
     }
 
     for (const marker of composition.markers) {
@@ -263,6 +282,7 @@ export function createAsciiTab(composition) {
     `Chopline — ${composition.title}`,
     `Tempo: ${composition.bpm} BPM / Note value: ${composition.duration.beats} beat / Gate: ${Math.round(composition.duration.gateRatio * 100)}%`,
     'Tuning: G3-D4-A4-E5',
+    ...(arpeggioLabel(composition) ? [`Arpeggio: ${arpeggioLabel(composition)}`] : []),
     '',
     `      ${timeline(ruler)}`,
   ];

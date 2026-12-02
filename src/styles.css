@@ -338,6 +338,7 @@ input[type="range"] { width: 100%; accent-color: var(--brass); }
 .gate-control input[type="range"] { margin-top: 13px; }
 #gate-output { color: var(--brass); font-family: Consolas, monospace; font-size: 12px; }
 .note-duration-field { margin-top: 19px; }
+.arpeggio-field { margin-top: 19px; }
 .sequence-options-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; margin-top: 19px; }
 .diagram-heading-actions { display: flex; align-items: center; gap: 14px; }
 .diagram-heading-actions .small-button { white-space: nowrap; }
@@ -368,12 +369,15 @@ input[type="range"] { width: 100%; accent-color: var(--brass); }
 .sequence-row-label { padding-top: 4px; color: var(--brass-deep); font-family: Consolas, monospace; font-size: 9px; white-space: nowrap; }
 .sequence-row-scroll { min-width: 0; padding-bottom: 5px; overflow-x: auto; }
 .sequence-grid { min-width: 880px; display: grid; grid-template-columns: repeat(16, minmax(50px, 1fr)); gap: 5px; }
-.sequence-step { --slot-color: var(--brass); min-width: 0; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 5px 2px; border: 1px solid #c7d2cb; border-radius: 3px; color: var(--muted); background: #e9eee8; }
-.sequence-step:hover { border-color: #8fa39a; background: #e1e8e1; }
+.sequence-step { --slot-color: var(--brass); min-width: 0; height: 98px; display: flex; flex-direction: column; border: 1px solid #c7d2cb; border-radius: 3px; color: var(--muted); background: #e9eee8; overflow: hidden; }
+.sequence-step:hover { border-color: #8fa39a; }
 .sequence-step.is-beat-start { border-left: 3px solid #7f938a; }
 .sequence-step.is-bar-start { border-left: 3px solid var(--brass-deep); }
 .sequence-step.is-active { border-color: color-mix(in srgb, var(--slot-color), #173039 25%); color: var(--ink-deep); background: var(--slot-color); }
-.sequence-step.is-active:hover { filter: brightness(0.97); }
+.step-main { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 5px 2px 2px; border: 0; color: inherit; background: transparent; }
+.step-main:hover { background: rgba(255, 255, 255, 0.14); }
+.step-arpeggio { width: 100%; height: 22px; padding: 0 1px; border: 0; border-top: 1px solid rgba(90, 110, 100, 0.28); border-radius: 0; color: inherit; background: rgba(255, 255, 255, 0.34); font-family: Consolas, monospace; font-size: 9px; text-align: center; }
+.step-arpeggio:disabled { cursor: default; opacity: 0.4; }
 .step-number { color: var(--muted); font-family: Consolas, monospace; font-size: 8px; opacity: 1; }
 .sequence-step.is-active .step-number { color: var(--ink-deep); }
 .step-slot { width: 20px; height: 20px; display: grid; place-items: center; border: 1px solid currentColor; border-radius: 50%; font-family: Consolas, monospace; font-size: 9px; font-weight: 700; }

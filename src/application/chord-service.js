@@ -64,34 +64,42 @@ export class ChordService {
   /**
    * @param {ReturnType<ChordService['generate']>} generation
    * @param {string} voicingId
-   * @param {{bpm: number, durationBeats: number, repeats: number}} timing
+   * @param {{bpm: number, durationBeats: number, repeats: number, gateRatio?: number, arpeggioDirection?: 'none' | 'up' | 'down' | 'updown'}} timing
    */
   compose(generation, voicingId, timing) {
     const voicing = generation.voicings.find((candidate) => candidate.id === voicingId);
     if (!voicing) {
       throw new MandolinChordError('UNKNOWN_VOICING', '選択したポジションが見つかりません。');
     }
-    return this.createMidiComposition(voicing, generation.chord, timing);
+    return this.createMidiComposition(voicing, generation.chord, {
+      ...timing,
+      arpeggioDirection: timing.arpeggioDirection ?? 'none',
+    });
   }
 
   /**
    * @param {{id: string, generation: ReturnType<ChordService['generate']>, voicingId: string}[]} slots
    * @param {readonly (string | null)[]} assignments
    * @param {{bpm: number, durationBeats: number, bars: number, repeats: number, gateRatio: number}} timing
+   * @param {readonly ('none' | 'up' | 'down' | 'updown')[]} [arpeggioByStep] Resolved direction per step.
    */
-  composeSequence(slots, assignments, timing) {
+  composeSequence(slots, assignments, timing, arpeggioByStep = []) {
     if (!Array.isArray(assignments)) {
       throw new MandolinChordError('INVALID_SEQUENCE', 'シーケンスはステップ配列で指定してください。');
     }
     const slotMap = new Map(slots.map((slot) => [slot.id, slot]));
-    const steps = assignments.map((slotId) => {
+    const steps = assignments.map((slotId, index) => {
       if (slotId === null) return null;
       const slot = slotMap.get(slotId);
       const voicing = slot?.generation?.voicings.find((candidate) => candidate.id === slot.voicingId);
       if (!slot || !voicing) {
         throw new MandolinChordError('INVALID_SEQUENCE_SLOT', 'シーケンスに未生成のコードが含まれています。', { slotId });
       }
-      return { chord: slot.generation.chord, voicing };
+      return {
+        chord: slot.generation.chord,
+        voicing,
+        arpeggio: arpeggioByStep[index] ?? 'none',
+      };
     });
     return this.createSequenceComposition(steps, timing);
   }

@@ -57,7 +57,8 @@ ChordService.generate({
 ChordService.compose(generation, voicingId, {
   bpm: number,
   durationBeats: number,
-  repeats: number
+  repeats: number,
+  arpeggioDirection: 'none' | 'up' | 'down' | 'updown'
 })
 ```
 
@@ -71,6 +72,7 @@ ChordService.compose(generation, voicingId, {
   bpm: number,
   microsecondsPerQuarter: number,
   duration: { beats, ticks, gateTicks, gateRatio },
+  arpeggio: { directions: readonly string[] },
   repeats: number,
   totalTicks: number,
   markers: [{ tick, text }],
@@ -88,11 +90,14 @@ ChordService.compose(generation, voicingId, {
 ChordService.composeSequence(
   [{ id, generation, voicingId }],
   Array(16 * bars).fill(null), // 各要素はスロットIDまたはnull（休符）
-  { bpm, durationBeats, bars, repeats, gateRatio }
+  { bpm, durationBeats, bars, repeats, gateRatio },
+  ['none' | 'up' | 'down' | 'updown'] // ステップごとの解決済みアルペジオ方向
 )
 ```
 
 `createSequenceComposition`は1～16小節・4/4・1小節あたり16分音符16ステップの`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。各コースは単音なので、次のトリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。小節数変更時は既存ステップを先頭から保持し、拡張時は休符で埋める。
+
+`core/arpeggio.js`はコード1つ分の発音順と間隔を決める純粋関数。`none`は同時ストロークを維持し、`up` / `down` / `updown`はコード長に収まる短いプラックに分ける。各ステップの方向はControllerが解決して`SequenceStep.arpeggio`として渡し、コアは方向の検証とイベント生成だけを行う。
 
 ### 4. MIDIファイル出力
 
@@ -135,11 +140,11 @@ Web版は`BrowserMidiDownload`。JUCE版は`juce::FileOutputStream`などに置�
  */
 ```
 
-`createMusicXml`は五線譜の音名・音価・4ボイスと、TABの弦番号・フレットを同じMusicXML 4.0に含める。`createAsciiTab`は16分音符グリッドのテキストTABを生成する。単体／シーケンスのどちらを書き出すかはControllerがページ状態に応じて決め、Coreは`MidiComposition`だけを受け取る。
+`createMusicXml`は五線譜の音名・音価・4ボイスと、TABの弦番号・フレットを同じMusicXML 4.0に含める。アルペジオ指定がある場合は先頭小節に方向の`words`を追加する。`createAsciiTab`は16分音符グリッドのテキストTABを生成し、アルペジオ指定がある場合は`Arpeggio:`行を付ける。単体／シーケンスのどちらを書き出すかはControllerがページ状態に応じて決め、Coreは`MidiComposition`だけを受け取る。
 
 ## 状態の責務
 
-- `ChordController`: コードスロット、16ステップの配置、選択／Customボイシング、MIDI composition、試聴状態を保持。
+- `ChordController`: コードスロット、16ステップの配置、選択／Customボイシング、アルペジオの既定値とステップ個別設定、MIDI composition、試聴状態を保持。
 - `ChordView`: DOMの読み取りと描画、エラー表示、ボタン状態、単体／シーケンサーのページ表示、スマホ用の編集シート／保存ダイアログ表示のみ。
 - `ChordService`: 入力の検証とコア処理の調整。
 - `Core`: 決定的な音楽・MIDI処理。グローバル状態を持たない。

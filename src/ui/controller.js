@@ -3,6 +3,7 @@ import { selectionFromChord } from '../core/chord-builder.js';
 import { recognizeChord } from '../core/chord-recognizer.js';
 import { createCustomVoicing } from '../core/mandolin-voicings.js';
 import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
+import { isArpeggioDirection } from '../core/arpeggio.js';
 
 /**
  * Default pattern: the Japanese pop/bocador "royal road" (IVmaj7-V7-iii7-vi7)
@@ -71,6 +72,10 @@ export class ChordController {
     DEFAULT_PROGRESSION.forEach((slot, index) => {
       this.assignments[index * beatsInBar] = slot.id;
     });
+    /** @type {'none' | 'up' | 'down' | 'updown'} */
+    this.arpeggioDirection = 'none';
+    /** @type {(string | null)[]} null means the step follows the global default. */
+    this.stepArpeggio = Array(this.assignments.length).fill(null);
     /** @type {ReturnType<import('../application/chord-service.js').ChordService['generate']> | null} */
     this.generation = null;
     /** @type {string | null} */
@@ -95,6 +100,8 @@ export class ChordController {
         this.refreshTiming(true);
       },
       barsChange: () => this.handleBarsChange(),
+      arpeggioChange: () => this.handleArpeggioChange(),
+      stepArpeggioChange: (index, direction) => this.handleStepArpeggioChange(index, direction),
       voicingChange: (event) => this.handleVoicingChange(event),
       fretEdit: (stringIndex, fret) => this.handleFretEdit(stringIndex, fret),
       resetVoicing: () => this.resetVoicing(),
@@ -151,6 +158,41 @@ export class ChordController {
   /** @param {string} id */
   activeSlotIndex(id) {
     return this.slots.findIndex((slot) => slot.id === id);
+  }
+
+  /** @param {number} index */
+  effectiveArpeggio(index) {
+    return this.stepArpeggio[index] ?? this.arpeggioDirection;
+  }
+
+  renderSequenceView() {
+    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId, {
+      defaultDirection: this.arpeggioDirection,
+      stepDirections: this.stepArpeggio,
+    });
+  }
+
+  handleArpeggioChange() {
+    const direction = this.view.readTiming().arpeggioDirection;
+    if (!isArpeggioDirection(direction)) return;
+    this.stopPlayback();
+    this.arpeggioDirection = direction;
+    this.renderSequenceView();
+    this.refreshTiming(false);
+  }
+
+  /**
+   * @param {number} index
+   * @param {string} direction
+   */
+  handleStepArpeggioChange(index, direction) {
+    if (!Number.isInteger(index) || !this.assignments[index]) return;
+    if (direction !== 'inherit' && !isArpeggioDirection(direction)) return;
+    this.stopPlayback();
+    this.stepArpeggio[index] = direction === 'inherit' ? null : direction;
+    this.renderSequenceView();
+    this.refreshTiming(false);
+    return this.previewStep(index);
   }
 
   /**
@@ -230,7 +272,7 @@ export class ChordController {
       };
     }
     this.renderActiveSlot();
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -247,7 +289,7 @@ export class ChordController {
     this.stopPlayback();
     this.activeSlotId = id;
     this.renderActiveSlot();
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -280,11 +322,12 @@ export class ChordController {
     this.stopPlayback();
     this.slots.splice(index, 1);
     this.assignments = this.assignments.map((slotId) => slotId === id ? null : slotId);
+    this.stepArpeggio = this.assignments.map((_, index) => this.stepArpeggio[index] ?? null);
     if (this.activeSlotId === id) {
       this.activeSlotId = this.slots[Math.min(index, this.slots.length - 1)].id;
     }
     this.renderActiveSlot();
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -292,9 +335,10 @@ export class ChordController {
   toggleStep(stepIndex) {
     if (!Number.isInteger(stepIndex) || stepIndex < 0 || stepIndex >= this.assignments.length) return;
     this.stopPlayback();
+    if (this.assignments[stepIndex] === this.activeSlotId) this.stepArpeggio[stepIndex] = null;
     this.assignments[stepIndex] = this.assignments[stepIndex] === this.activeSlotId ? null : this.activeSlotId;
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -309,8 +353,9 @@ export class ChordController {
     } else if (length < this.assignments.length) {
       this.assignments = this.assignments.slice(0, length);
     }
+    this.stepArpeggio = this.assignments.map((_, index) => this.stepArpeggio[index] ?? null);
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(true);
   }
 
@@ -320,19 +365,21 @@ export class ChordController {
     if (!indices) return;
     this.stopPlayback();
     this.assignments = Array(this.bars * SEQUENCE_STEPS_PER_BAR).fill(null);
+    this.stepArpeggio = Array(this.assignments.length).fill(null);
     for (let bar = 0; bar < this.bars; bar += 1) {
       for (const index of indices) this.assignments[bar * SEQUENCE_STEPS_PER_BAR + index] = this.activeSlotId;
     }
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
   clearSequence() {
     this.stopPlayback();
     this.assignments = Array(this.bars * SEQUENCE_STEPS_PER_BAR).fill(null);
+    this.stepArpeggio = Array(this.assignments.length).fill(null);
     /** @type {HTMLSelectElement} */ (this.view.refs['pattern-preset']).value = 'custom';
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -350,7 +397,12 @@ export class ChordController {
     }
     const usedSlots = this.slots.filter((slot) => usedIds.has(slot.id));
     try {
-      this.composition = this.service.composeSequence(usedSlots, this.assignments, timing);
+      this.composition = this.service.composeSequence(
+        usedSlots,
+        this.assignments,
+        timing,
+        this.assignments.map((_, index) => this.effectiveArpeggio(index)),
+      );
       this.view.setTempo(timing.bpm);
       this.view.renderMidi(this.composition);
       this.view.setActionsEnabled(true);
@@ -418,7 +470,7 @@ export class ChordController {
     slot.voicingId = custom.id;
     slot.error = null;
     this.renderActiveSlot();
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
     this.view.showToast(recognized ? `${recognized.symbol}として認識しました。` : 'Customボイシングとして保存しました。');
   }
@@ -430,7 +482,7 @@ export class ChordController {
     slot.customVoicing = null;
     this.generateSlot(slot, slot.request);
     this.renderActiveSlot();
-    this.view.renderSequence(this.slots, this.assignments, this.activeSlotId);
+    this.renderSequenceView();
     this.refreshTiming(false);
   }
 
@@ -493,10 +545,31 @@ export class ChordController {
         durationBeats: timing.durationBeats,
         repeats: 1,
         gateRatio: timing.gateRatio,
+        arpeggioDirection: this.arpeggioDirection,
       });
       await this.playComposition(composition, 'single');
     } catch (error) {
       this.view.showToast(error instanceof Error ? error.message : '単体コードを試聴できませんでした。', 'error');
+    }
+  }
+
+  /** @param {number} index */
+  async previewStep(index) {
+    const slotId = this.assignments[index];
+    const slot = slotId ? this.activeSlot(slotId) : null;
+    if (!slot?.generation || !slot.voicingId) return;
+    try {
+      const timing = this.view.readTiming();
+      const composition = this.service.compose(slot.generation, slot.voicingId, {
+        bpm: timing.bpm,
+        durationBeats: timing.durationBeats,
+        repeats: 1,
+        gateRatio: timing.gateRatio,
+        arpeggioDirection: this.effectiveArpeggio(index),
+      });
+      await this.playComposition(composition, 'single');
+    } catch (error) {
+      this.view.showToast(error instanceof Error ? error.message : 'ステップを試聴できませんでした。', 'error');
     }
   }
 
@@ -528,6 +601,7 @@ export class ChordController {
         durationBeats: timing.durationBeats,
         repeats: 1,
         gateRatio: timing.gateRatio,
+        arpeggioDirection: this.arpeggioDirection,
       });
     } catch {
       return null;

@@ -162,3 +162,21 @@ test('rejects unknown MIDI event types instead of treating them as note-off', ()
   composition.tracks[0].events[0].type = 'controlChange';
   assert.throws(() => encodeMidiFile(composition), MandolinChordError);
 });
+
+test('arpeggio staggers course onsets and keeps them inside the chord', () => {
+  const composition = fixture('G', { durationBeats: 2, gateRatio: 1, arpeggioDirection: 'up' });
+  assert.deepEqual([...composition.arpeggio.directions], ['up']);
+  assert.deepEqual(composition.tracks.map((track) => track.events[0].tick), [0, 192, 384, 576]);
+  for (const track of composition.tracks) {
+    assert.equal(track.events[0].type, 'noteOn');
+    assert.equal(track.events[1].type, 'noteOff');
+    assert.ok(track.events[1].tick > track.events[0].tick);
+  }
+  const decoded = decodeMidi(encodeMidiFile(composition));
+  const onsets = decoded.tracks.slice(1).map((track) => track.events.find((event) => event.status >= 0x90 && event.status <= 0x9f && event.data[1] > 0).tick);
+  assert.deepEqual(onsets, [0, 192, 384, 576]);
+});
+
+test('rejects an unknown arpeggio direction', () => {
+  assert.throws(() => fixture('G', { arpeggioDirection: 'sideways' }), MandolinChordError);
+});

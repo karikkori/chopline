@@ -1,5 +1,6 @@
 import { DEFAULT_TIMING, TUNING } from './constants.js';
 import { MandolinChordError } from './errors.js';
+import { arpeggioSummary, assertArpeggioDirection, chordPlucks, plucksToNoteEvents } from './arpeggio.js';
 
 /**
  * @typedef {object} MidiNoteEvent
@@ -33,6 +34,7 @@ import { MandolinChordError } from './errors.js';
  * @property {number} [stepTicks]
  * @property {number} repeats
  * @property {number} velocity
+ * @property {{directions: readonly string[]}} arpeggio
  * @property {number} totalTicks
  * @property {{tick: number, text: string}[]} markers
  * @property {MidiTrack[]} tracks
@@ -78,6 +80,7 @@ export function createMidiComposition(voicing, chord, rawTiming = {}) {
   if (![96, 192, 480, 960].includes(timing.ppq)) {
     throw new MandolinChordError('INVALID_TIMING', 'PPQは96 / 192 / 480 / 960のいずれかを指定してください。');
   }
+  assertArpeggioDirection(timing.arpeggioDirection);
   if (!Array.isArray(voicing.midiNotes) || voicing.midiNotes.length !== TUNING.length
       || voicing.midiNotes.some((note) => !Number.isInteger(note) || note < 0 || note > 127)) {
     throw new MandolinChordError('INVALID_VOICING', 'MIDIノートは4音の0～127の整数で指定してください。');
@@ -97,21 +100,25 @@ export function createMidiComposition(voicing, chord, rawTiming = {}) {
     });
   }
 
-  const tracks = voicing.midiNotes.map((note, courseIndex) => {
-    /** @type {MidiNoteEvent[]} */
-    const events = [];
-    for (let repeat = 0; repeat < timing.repeats; repeat += 1) {
-      const startTick = repeat * durationTicks;
-      events.push({ tick: startTick, type: 'noteOn', note, velocity: timing.velocity });
-      events.push({ tick: startTick + gateTicks, type: 'noteOff', note, velocity: 0 });
-    }
-    events.sort((a, b) => a.tick - b.tick || (a.type === 'noteOff' ? -1 : 1));
-    return {
-      name: `${TUNING[courseIndex].name} Course`,
-      channel: courseIndex,
-      events,
-    };
-  });
+  /** @type {{tick: number, offTick: number, note: number, velocity: number}[][]} */
+  const plucksByCourse = TUNING.map(() => []);
+  for (let repeat = 0; repeat < timing.repeats; repeat += 1) {
+    const coursePlucks = chordPlucks(
+      voicing.midiNotes,
+      timing.arpeggioDirection,
+      repeat * durationTicks,
+      durationTicks,
+      timing.gateRatio,
+      timing.velocity,
+    );
+    coursePlucks.forEach((plucks, courseIndex) => plucksByCourse[courseIndex].push(...plucks));
+  }
+
+  const tracks = plucksByCourse.map((plucks, courseIndex) => ({
+    name: `${TUNING[courseIndex].name} Course`,
+    channel: courseIndex,
+    events: plucksToNoteEvents(plucks),
+  }));
 
   return {
     format: 1,
@@ -129,6 +136,7 @@ export function createMidiComposition(voicing, chord, rawTiming = {}) {
     },
     repeats: timing.repeats,
     velocity: timing.velocity,
+    arpeggio: arpeggioSummary([timing.arpeggioDirection]),
     totalTicks,
     markers,
     tracks,
