@@ -63,6 +63,16 @@ npm run check
 
 UIは選択式ですが、コアのコード解析APIは引き続き `Bbmaj7`、`F#m7b5`、`Cmaj7(9)`、`G/B` などの文字列も扱えます。
 
+### 初期コード進行
+
+初期シーケンスはCメジャーの **王道進行（4536進行）** です。
+
+```text
+FM7 → G7 → Em7 → Am7
+```
+
+J-POP、アニソン、ボカロを中心に「カワイイ」「エモい」と表現されることが多い定番の4コード進行です。1小節の4拍に1コードずつ配置しています。スロットはあとから自由に変更できます。
+
 ### フレット直接編集
 
 - 指板図の任意の弦・フレットをタップして押さえ方を変更
@@ -195,3 +205,7 @@ npm run check
   3音コード、クローズドポジション、テンションの優先順位。
 - [MIDI.org — Standard MIDI Files Specification](https://midi.org/standard-midi-files-specification)  
   Format 1、PPQ、可変長数値、テンポメタイベントの仕様。
+- [wellen — 『王道進行』とは？](https://wellen.jp/compose/oudousinkou)  
+  J-POP／アニソン／ボカロで使われるⅣ–Ⅴ–Ⅲm–Ⅵm、いわゆる4536進行。
+- [O-TO — IV–V–iii–vi（王道進行）](https://ototheory.com/ja/progressions/pop-royal-road)  
+  FM7–G7–Em7–Am7の現代的な拡張とJ-POP文脈での使用例。

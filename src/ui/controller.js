@@ -4,6 +4,17 @@ import { recognizeChord } from '../core/chord-recognizer.js';
 import { createCustomVoicing } from '../core/mandolin-voicings.js';
 import { SEQUENCE_STEPS_PER_BAR } from '../core/sequence.js';
 
+/**
+ * Default pattern: the Japanese pop/bocador "royal road" (IVmaj7-V7-iii7-vi7)
+ * progression in C. Known for a bittersweet, cute/emotional character.
+ */
+const DEFAULT_PROGRESSION = Object.freeze([
+  { id: 'slot-1', chordName: 'Fmaj7' },
+  { id: 'slot-2', chordName: 'G7' },
+  { id: 'slot-3', chordName: 'Em7' },
+  { id: 'slot-4', chordName: 'Am7' },
+]);
+
 const PATTERN_STEPS = Object.freeze({
   quarter: [0, 4, 8, 12],
   eighth: [0, 2, 4, 6, 8, 10, 12, 14],
@@ -34,21 +45,32 @@ export class ChordController {
     this.sheetSink = sheetSink;
     this.clipboard = clipboard;
     /** @type {{id: string, symbol: string, request: {chordName: string, includeRoot: boolean, omitFifth: boolean, bassTone: 'any' | 'root' | 'third' | 'fifth', positionMode: string}, generation: ReturnType<import('../application/chord-service.js').ChordService['generate']> | null, voicingId: string | null, customVoicing: import('../core/mandolin-voicings.js').Voicing | null, error: {message: string, symbol: string, qualityLabel: string} | null}[]} */
-    this.slots = [
-      { id: 'slot-1', symbol: 'G', request: { chordName: 'G', includeRoot: true, omitFifth: false, bassTone: 'any', positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
-      { id: 'slot-2', symbol: 'D7', request: { chordName: 'D7', includeRoot: true, omitFifth: false, bassTone: 'any', positionMode: 'all' }, generation: null, voicingId: null, customVoicing: null, error: null },
-    ];
-    this.nextSlotNumber = 3;
-    this.activeSlotId = 'slot-1';
+    this.slots = DEFAULT_PROGRESSION.map((slot) => ({
+      id: slot.id,
+      symbol: slot.chordName,
+      request: {
+        chordName: slot.chordName,
+        includeRoot: true,
+        omitFifth: false,
+        bassTone: 'any',
+        positionMode: 'all',
+      },
+      generation: null,
+      voicingId: null,
+      customVoicing: null,
+      error: null,
+    }));
+    this.nextSlotNumber = DEFAULT_PROGRESSION.length + 1;
+    this.activeSlotId = DEFAULT_PROGRESSION[0].id;
     /** @type {'single' | 'sequence'} */
     this.currentPage = 'single';
     this.bars = 1;
     /** @type {(string | null)[]} */
     this.assignments = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
-    this.assignments[0] = 'slot-1';
-    this.assignments[4] = 'slot-2';
-    this.assignments[8] = 'slot-1';
-    this.assignments[12] = 'slot-2';
+    const beatsInBar = SEQUENCE_STEPS_PER_BAR / 4;
+    DEFAULT_PROGRESSION.forEach((slot, index) => {
+      this.assignments[index * beatsInBar] = slot.id;
+    });
     /** @type {ReturnType<import('../application/chord-service.js').ChordService['generate']> | null} */
     this.generation = null;
     /** @type {string | null} */

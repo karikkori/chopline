@@ -89,11 +89,12 @@ function createController() {
   return { view, audio, sheetSink, controller };
 }
 
-test('initializes a playable four-step, two-chord sequence', () => {
+test('initializes the cute/emo royal-road progression on four beats', () => {
   const { controller } = createController();
-  assert.equal(controller.slots.length, 2);
-  assert.equal(controller.assignments.filter(Boolean).length, 4);
-  assert.equal(controller.composition.title, 'G > D7 / rooted');
+  assert.equal(controller.slots.length, 4);
+  assert.deepEqual(controller.slots.map((slot) => slot.symbol), ['Fmaj7', 'G7', 'Em7', 'Am7']);
+  assert.deepEqual(controller.assignments.filter(Boolean), ['slot-1', 'slot-2', 'slot-3', 'slot-4']);
+  assert.equal(controller.composition.title, 'Fmaj7 > G7 > Em7 > Am7 / rooted');
   assert.equal(controller.composition.totalTicks, 2304);
   assert.equal(controller.composition.tracks[0].events.length, 8);
 });
@@ -105,7 +106,7 @@ test('structured chord changes update the active slot and sequence', () => {
   controller.refreshChord();
   assert.equal(controller.slots[0].symbol, 'Am7');
   assert.equal(controller.slots[0].generation.options.includeRoot, false);
-  assert.equal(controller.composition.title, 'Am7 > D7 / mixed');
+  assert.equal(controller.composition.title, 'Am7 > G7 > Em7 / mixed');
   assert.equal(view.builtChord, 'Am7');
 });
 
@@ -128,11 +129,17 @@ test('bass tone is stored per slot and applied to generated voicings', () => {
 
 test('direct fret editing recognizes the new chord and can reset to generated voicings', () => {
   const { view, controller } = createController();
+  view.chordName = 'G';
+  view.includeRoot = true;
+  view.omitFifth = false;
+  view.bassTone = 'any';
+  view.positionMode = 'all';
+  controller.refreshChord();
   controller.handleFretEdit(3, 2);
   assert.equal(controller.slots[0].customVoicing.frets[3], 2);
   assert.equal(controller.slots[0].symbol, 'Gmaj7');
   assert.equal(view.customMode, true);
-  assert.equal(controller.composition.title, 'Gmaj7 > D7 / rooted');
+  assert.equal(controller.composition.title, 'Gmaj7 > G7 > Em7 > Am7 / rooted');
 
   controller.resetVoicing();
   assert.equal(controller.slots[0].customVoicing, null);
@@ -162,7 +169,7 @@ test('clicking a colored slot selects and auditions that chord', async () => {
   const { view, audio, controller } = createController();
   const pending = view.handlers.slotSelect('slot-2');
   assert.equal(controller.activeSlotId, 'slot-2');
-  assert.equal(audio.playCalls[0].title, 'D7 / rooted');
+  assert.equal(audio.playCalls[0].title, 'G7 / rooted');
   controller.stopPlayback();
   audio.resolvePlay(1);
   await pending;
@@ -188,12 +195,12 @@ test('bar count resizes the grid and presets fill every bar', () => {
 test('adds and removes chord slots without leaving dangling step assignments', () => {
   const { controller } = createController();
   controller.addSlot();
-  assert.equal(controller.slots.length, 3);
+  assert.equal(controller.slots.length, 5);
   const addedId = controller.activeSlotId;
   controller.toggleStep(2);
   assert.equal(controller.assignments[2], addedId);
   controller.removeSlot(addedId);
-  assert.equal(controller.slots.length, 2);
+  assert.equal(controller.slots.length, 4);
   assert.equal(controller.assignments[2], null);
 });
 
@@ -210,13 +217,13 @@ test('page switching stops playback without changing the sequence', () => {
 test('sheet export uses the single chord on the single page and the sequence on the sequencer page', () => {
   const { sheetSink, controller } = createController();
   controller.exportSheet('musicxml');
-  assert.match(sheetSink.saves[0].filename, /^chopline_G_rooted_120bpm\.musicxml$/);
-  assert.match(sheetSink.saves[0].content, /<work-title>G \/ rooted<\/work-title>/);
+  assert.match(sheetSink.saves[0].filename, /^chopline_Fmaj7_rooted_120bpm\.musicxml$/);
+  assert.match(sheetSink.saves[0].content, /<work-title>Fmaj7 \/ rooted<\/work-title>/);
 
   controller.handlePageChange('sequence');
   controller.exportSheet('tab');
-  assert.match(sheetSink.saves[1].filename, /^chopline_G_D7_rooted_120bpm\.tab\.txt$/);
-  assert.match(sheetSink.saves[1].content, /^Chopline — G > D7 \/ rooted/);
+  assert.match(sheetSink.saves[1].filename, /^chopline_Fmaj7_G7_Em7_Am7_rooted_120bpm\.tab\.txt$/);
+  assert.match(sheetSink.saves[1].content, /^Chopline — Fmaj7 > G7 > Em7 > Am7 \/ rooted/);
 });
 
 test('invalid tempo disables sequence export and exposes an error state', () => {
@@ -250,7 +257,7 @@ test('single-chord preview uses the shared note value', async () => {
   view.noteDuration = 8;
   const pending = controller.previewSingle();
   const composition = audio.playCalls[0];
-  assert.equal(composition.title, 'G / rooted');
+  assert.equal(composition.title, 'Fmaj7 / rooted');
   assert.equal(composition.duration.beats, 8);
   assert.equal(composition.duration.gateTicks, 3840);
   assert.equal(composition.repeats, 1);
@@ -264,14 +271,14 @@ test('single-chord preview uses the shared note value', async () => {
 test('mobile preview follows the active page', async () => {
   const { view, audio, controller } = createController();
   const singlePending = view.handlers.mobilePreview();
-  assert.equal(audio.playCalls[0].title, 'G / rooted');
+  assert.equal(audio.playCalls[0].title, 'Fmaj7 / rooted');
   controller.stopPlayback();
   audio.resolvePlay(1);
   await singlePending;
 
   controller.handlePageChange('sequence');
   const sequencePending = view.handlers.mobilePreview();
-  assert.equal(audio.playCalls[1].title, 'G > D7 / rooted');
+  assert.equal(audio.playCalls[1].title, 'Fmaj7 > G7 > Em7 > Am7 / rooted');
   controller.stopPlayback();
   audio.resolvePlay(1);
   await sequencePending;
