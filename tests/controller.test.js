@@ -22,7 +22,7 @@ function createView() {
     },
     tempo: '120',
     gateRatio: 90,
-    noteDuration: 0.25,
+    noteDuration: 2,
     bars: 1,
     repeats: 1,
     chordName: 'G',
@@ -94,7 +94,7 @@ test('initializes a playable four-step, two-chord sequence', () => {
   assert.equal(controller.slots.length, 2);
   assert.equal(controller.assignments.filter(Boolean).length, 4);
   assert.equal(controller.composition.title, 'G > D7 / rooted');
-  assert.equal(controller.composition.totalTicks, 1920);
+  assert.equal(controller.composition.totalTicks, 2304);
   assert.equal(controller.composition.tracks[0].events.length, 8);
 });
 
