@@ -111,6 +111,26 @@ test('structured chord changes update the active slot and sequence', () => {
   assert.equal(view.builtChord, 'Am7');
 });
 
+test('a chord without a playable voicing keeps the attempted selection', () => {
+  const { view, controller } = createController();
+  view.chordName = 'C9b5';
+  controller.refreshChord();
+  assert.equal(controller.slots[0].generation, null);
+  assert.equal(controller.slots[0].symbol, 'C9b5');
+  assert.deepEqual(view.selection, { root: 'C', base: 'maj', tension: '9b5' });
+  assert.equal(view.builtChord, 'C9b5');
+
+  view.chordName = 'Caug9';
+  controller.refreshChord();
+  assert.equal(controller.slots[0].generation, null);
+  assert.deepEqual(view.selection, { root: 'C', base: 'aug', tension: 'aug9' });
+
+  view.chordName = 'Cadd9';
+  controller.refreshChord();
+  assert.equal(controller.slots[0].generation.chord.symbol, 'Cadd9');
+  assert.deepEqual(view.selection, { root: 'C', base: 'maj', tension: 'add9' });
+});
+
 test('fifth omission is stored per slot and applied to generated voicings', () => {
   const { view, controller } = createController();
   view.chordName = 'Cmaj7(9)';

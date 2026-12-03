@@ -24,6 +24,9 @@ test('add9 keeps its major or minor base when converted back to a selection', ()
   assert.equal(buildChordSymbol('C', 'm', 'add9'), 'Cmadd9');
   assert.deepEqual(selectionFromChord('Cmadd9'), { root: 'C', base: 'm', tension: 'add9' });
   assert.deepEqual([...parseChord('Cmadd9').quality.intervals], [0, 3, 7, 14]);
+  assert.equal(parseChord('C(add9)').quality.id, 'add9');
+  assert.equal(parseChord('Cm(add9)').quality.id, 'madd9');
+  assert.equal(parseChord('Cminadd9').quality.id, 'madd9');
 });
 
 test('selection UI covers every supported chord quality', () => {
@@ -33,6 +36,18 @@ test('selection UI covers every supported chord quality', () => {
   for (const quality of CHORD_QUALITIES) {
     const selection = selectionFromChord(`C${quality.suffix}`);
     assert.equal(buildChordSymbol(selection.root, selection.base, selection.tension), `C${quality.suffix}`);
+  }
+});
+
+test('every UI selection produces a distinct, reversible symbol', () => {
+  const symbols = new Set();
+  for (const base of CHORD_BASES) {
+    for (const tension of getTensionOptions(base.id)) {
+      const symbol = buildChordSymbol('C', base.id, tension.id);
+      assert.equal(symbols.has(symbol), false, `${symbol} is produced by more than one selection`);
+      symbols.add(symbol);
+      assert.deepEqual(selectionFromChord(symbol), { root: 'C', base: base.id, tension: tension.id });
+    }
   }
 });
 

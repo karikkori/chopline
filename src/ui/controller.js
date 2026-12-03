@@ -223,6 +223,9 @@ export class ChordController {
           ? error.details.qualityLabel
           : 'コードを確認してください',
       };
+      // Keep the attempted chord in the UI so a failed generation never
+      // silently reverts the selection to the previous chord.
+      slot.symbol = slot.error.symbol;
       return false;
     }
   }
@@ -241,7 +244,13 @@ export class ChordController {
     this.view.setSinglePreviewEnabled(Boolean(slot.generation && this.selectedId));
     this.view.setCustomMode(Boolean(slot.customVoicing));
     this.view.setActiveSlot(slotLetter(index));
-    if (slot.symbol !== 'Custom') this.view.setChordSelection(selectionFromChord(slot.symbol));
+    if (slot.symbol !== 'Custom') {
+      try {
+        this.view.setChordSelection(selectionFromChord(slot.symbol));
+      } catch {
+        // An unrepresentable symbol must not break rendering; keep the current selection.
+      }
+    }
     this.view.setChordOptions(slot.generation?.options ?? slot.request);
     this.view.setBuiltChord(slot.symbol);
 
@@ -270,6 +279,7 @@ export class ChordController {
         symbol: request.chordName,
         qualityLabel: 'コードを確認してください',
       };
+      slot.symbol = request.chordName;
     }
     this.renderActiveSlot();
     this.renderSequenceView();

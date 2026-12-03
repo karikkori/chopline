@@ -4,7 +4,7 @@ import { NOTE_NAMES_SHARP } from './constants.js';
 const QUALITY_PRIORITY = new Map([
   ['maj', 0], ['m', 0], ['7', 1], ['maj7', 1], ['m7', 1], ['dim', 1],
   ['aug', 1], ['sus2', 1], ['sus4', 1], ['5', 2], ['6', 2], ['m6', 2],
-  ['m7b5', 2], ['dim7', 2], ['add9', 3], ['9', 3], ['m9', 3], ['maj9', 3],
+  ['m7b5', 2], ['dim7', 2], ['add9', 3], ['madd9', 3], ['9', 3], ['m9', 3], ['maj9', 3],
 ]);
 
 /**
