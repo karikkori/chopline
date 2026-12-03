@@ -41,7 +41,7 @@ export const CHORD_TENSIONS = Object.freeze({
     Object.freeze({ id: 'none', label: 'なし', quality: 'm' }),
     Object.freeze({ id: 'm6', label: 'm6', quality: 'm6' }),
     Object.freeze({ id: 'm7', label: 'm7', quality: 'm7' }),
-    Object.freeze({ id: 'add9', label: 'add9', quality: 'add9' }),
+    Object.freeze({ id: 'add9', label: 'madd9', quality: 'madd9' }),
     Object.freeze({ id: 'm9', label: 'm9', quality: 'm9' }),
     Object.freeze({ id: 'm7b5', label: 'm7♭5', quality: 'm7b5' }),
     Object.freeze({ id: 'madd11', label: 'm(add11)', quality: 'madd11' }),

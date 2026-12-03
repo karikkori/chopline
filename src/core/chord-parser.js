@@ -21,6 +21,7 @@ export const CHORD_QUALITIES = Object.freeze([
   { id: 'm7b5', suffix: 'm7b5', label: 'ハーフディミニッシュ', intervals: [0, 3, 6, 10], requiredIntervals: [0, 3, 6, 10], optionalIntervals: [], aliases: ['m7b5', 'min7b5', 'minor7b5', 'ø', 'ø7', 'halfdim', 'halfdim7'] },
   { id: 'dim7', suffix: 'dim7', label: 'ディミニッシュ7', intervals: [0, 3, 6, 9], requiredIntervals: [0, 3, 6, 9], optionalIntervals: [], aliases: ['dim7', 'o7', '°7'] },
   { id: 'add9', suffix: 'add9', label: 'アド9', intervals: [0, 4, 7, 14], requiredIntervals: [0, 4, 7, 14], optionalIntervals: [], aliases: ['add9'] },
+  { id: 'madd9', suffix: 'madd9', label: 'マイナー・アド9', intervals: [0, 3, 7, 14], requiredIntervals: [0, 3, 7, 14], optionalIntervals: [], aliases: ['madd9', 'minadd9', 'minoradd9'] },
   { id: '9', suffix: '9', label: 'ドミナント9', intervals: [0, 4, 7, 10, 14], requiredIntervals: [0, 4, 10, 14], optionalIntervals: [7], aliases: ['9'] },
   { id: 'm9', suffix: 'm9', label: 'マイナー9', intervals: [0, 3, 7, 10, 14], requiredIntervals: [0, 3, 10, 14], optionalIntervals: [7], aliases: ['m9', 'min9', 'minor9'] },
   { id: 'maj9', suffix: 'maj7(9)', label: 'メジャー7(9)', intervals: [0, 4, 7, 11, 14], requiredIntervals: [0, 4, 11, 14], optionalIntervals: [7], aliases: ['maj9', 'maj7(9)', 'maj79', 'major9', 'M9'] },
