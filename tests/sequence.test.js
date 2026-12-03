@@ -142,6 +142,22 @@ test('per-step arpeggio directions stagger onsets without changing step position
   }
 });
 
+test('a long note value never pushes arpeggio events past the next chord', () => {
+  const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
+  steps[0] = { ...step('G'), arpeggio: 'up' };
+  steps[1] = { ...step('D7'), arpeggio: 'updown' };
+  steps[2] = { ...step('Am7'), arpeggio: 'down' };
+  const composition = createSequenceComposition(steps, { durationBeats: 16, gateRatio: 1 });
+
+  // Adjacent steps are 120 ticks apart, so every event of the first chord
+  // (including its last release) must land before the second chord starts.
+  composition.tracks.forEach((track, courseIndex) => {
+    const firstChord = track.events.filter((event) => event.tick < 120);
+    assert.deepEqual(firstChord.map((event) => event.tick), [courseIndex * 24, courseIndex * 24 + 24]);
+  });
+  assert.equal(composition.sequenceTicks, 1920);
+});
+
 test('rejects an invalid per-step arpeggio direction', () => {
   const steps = Array(SEQUENCE_STEPS_PER_BAR).fill(null);
   steps[0] = { ...step('G'), arpeggio: 'zigzag' };

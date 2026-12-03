@@ -46,8 +46,9 @@ export function arpeggioCourseOrder(courseCount, direction) {
 }
 
 /**
- * Arpeggio notes are short plucks spread over the first part of the chord.
- * The last onset always lands before the chord's gate end, even at 100% gate.
+ * Arpeggio notes are short plucks spread over the available time slot. The
+ * last onset and its release both land before that slot ends, so a sequence
+ * step never spills into the next chord even with a long shared note value.
  *
  * @param {number} noteTicks
  * @param {number} orderLength
@@ -69,9 +70,10 @@ export function arpeggioNoteTiming(noteTicks, orderLength, gateRatio) {
  * @param {number} noteTicks
  * @param {number} gateRatio
  * @param {number} velocity
+ * @param {number} [windowTicks] Maximum time available before the next chord.
  * @returns {{tick: number, offTick: number, note: number, velocity: number}[][]}
  */
-export function chordPlucks(midiNotes, direction, startTick, noteTicks, gateRatio, velocity) {
+export function chordPlucks(midiNotes, direction, startTick, noteTicks, gateRatio, velocity, windowTicks = noteTicks) {
   assertArpeggioDirection(direction);
   /** @type {{tick: number, offTick: number, note: number, velocity: number}[][]} */
   const plucks = midiNotes.map(() => []);
@@ -85,7 +87,7 @@ export function chordPlucks(midiNotes, direction, startTick, noteTicks, gateRati
   }
 
   const order = arpeggioCourseOrder(midiNotes.length, direction);
-  const { strideTicks, lengthTicks } = arpeggioNoteTiming(noteTicks, order.length, gateRatio);
+  const { strideTicks, lengthTicks } = arpeggioNoteTiming(windowTicks, order.length, gateRatio);
   order.forEach((courseIndex, position) => {
     const tick = startTick + position * strideTicks;
     plucks[courseIndex].push({ tick, offTick: tick + lengthTicks, note: midiNotes[courseIndex], velocity });

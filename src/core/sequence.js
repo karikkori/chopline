@@ -74,6 +74,17 @@ export function createSequenceComposition(steps, rawTiming = {}) {
     assertArpeggioDirection(step.arpeggio ?? 'none');
   }
 
+  // An arpeggio must finish before the next chord, regardless of how long the
+  // shared note value is. The gap wraps at the end of the pattern for repeats.
+  const activeIndices = steps.flatMap((step, index) => step ? [index] : []);
+  /** @type {Map<number, number>} */
+  const windowByStep = new Map();
+  activeIndices.forEach((index, position) => {
+    const nextIndex = activeIndices[(position + 1) % activeIndices.length];
+    const distance = nextIndex > index ? nextIndex - index : steps.length - index + nextIndex;
+    windowByStep.set(index, distance * stepTicks);
+  });
+
   const rootModes = new Set(steps.filter(Boolean).map((step) => step.voicing.rootIncluded ? 'rooted' : 'rootless'));
   const rootMode = rootModes.size === 1 ? [...rootModes][0] : 'mixed';
   const uniqueSymbols = [...new Set(steps.filter(Boolean).map((step) => step.chord.symbol))];
@@ -104,6 +115,7 @@ export function createSequenceComposition(steps, rawTiming = {}) {
         noteTicks,
         timing.gateRatio,
         timing.velocity,
+        Math.min(noteTicks, windowByStep.get(stepIndex) ?? noteTicks),
       );
       coursePlucks.forEach((plucks, courseIndex) => plucksByCourse[courseIndex].push(...plucks));
     }

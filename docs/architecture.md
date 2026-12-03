@@ -97,7 +97,7 @@ ChordService.composeSequence(
 
 `createSequenceComposition`は1～16小節・4/4・1小節あたり16分音符16ステップの`MidiComposition`を生成する。スロットごとにルート有無・ポジションを持てるため、混在した進行では`rootMode: 'mixed'`になる。`durationBeats`はノート長で、ステップ位置とは独立。各コースは単音なので、次のトリガーで前の音を切り、最後の音の末尾まで`totalTicks`を延ばす。小節数変更時は既存ステップを先頭から保持し、拡張時は休符で埋める。
 
-`core/arpeggio.js`はコード1つ分の発音順と間隔を決める純粋関数。`none`は同時ストロークを維持し、`up` / `down` / `updown`はコード長に収まる短いプラックに分ける。各ステップの方向はControllerが解決して`SequenceStep.arpeggio`として渡し、コアは方向の検証とイベント生成だけを行う。
+`core/arpeggio.js`はコード1つ分の発音順と間隔を決める純粋関数。`none`は同時ストロークを維持し、`up` / `down` / `updown`は短いプラックに分ける。シーケンスでは、次にコードがあるステップまでの間隔を`windowTicks`として渡し、音価が長くてもアルペジオの最後の発音と終了が次のコードより前になるようにする。各ステップの方向はControllerが解決して`SequenceStep.arpeggio`として渡し、コアは方向の検証とイベント生成だけを行う。
 
 ### 4. MIDIファイル出力
 

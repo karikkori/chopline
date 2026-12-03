@@ -305,7 +305,8 @@ test('global arpeggio applies to the sequence and single-chord preview', async (
   view.handlers.arpeggioChange();
   assert.equal(controller.arpeggioDirection, 'up');
   assert.deepEqual([...controller.composition.arpeggio.directions], ['up']);
-  assert.deepEqual(controller.composition.tracks.map((track) => track.events[0].tick), [0, 192, 384, 576]);
+  // One chord per beat: the arpeggio fits in the 480-tick gap, not the 960-tick note value.
+  assert.deepEqual(controller.composition.tracks.map((track) => track.events[0].tick), [0, 96, 192, 288]);
 
   const pending = controller.previewSingle();
   assert.deepEqual(audio.playCalls[0].tracks.map((track) => track.events[0].tick), [0, 192, 384, 576]);
@@ -322,7 +323,7 @@ test('steps can override or inherit the global arpeggio direction', async () => 
   const pending = controller.handleStepArpeggioChange(4, 'down');
   assert.equal(controller.stepArpeggio[4], 'down');
   assert.deepEqual([...controller.composition.arpeggio.directions], ['up', 'down']);
-  assert.ok(controller.composition.tracks[0].events.some((event) => event.tick === 1056));
+  assert.ok(controller.composition.tracks[0].events.some((event) => event.tick === 768));
   controller.stopPlayback();
   audio.resolvePlay(1);
   await pending;
