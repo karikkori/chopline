@@ -24,6 +24,31 @@ test('orchestrates generation, composition, and MIDI export through one boundary
   assert.deepEqual([...output.bytes.slice(0, 4)], [0x4d, 0x54, 0x68, 0x64]);
 });
 
+test('auto-omits the root when five identifying tones cannot fit four courses', () => {
+  const service = new ChordService();
+  for (const symbol of ['C9b5', 'C9#5', 'Caug9']) {
+    const generation = service.generate({ chordName: symbol, includeRoot: true });
+    assert.equal(generation.options.includeRoot, false, symbol);
+    assert.deepEqual(generation.autoOmissions, ['ルート'], symbol);
+    assert.ok(generation.voicings.length > 0, symbol);
+    assert.ok(generation.voicings.every((voicing) => !voicing.rootIncluded), symbol);
+    const composition = service.compose(generation, generation.voicings[0].id, { durationBeats: 2 });
+    assert.equal(composition.rootMode, 'rootless');
+  }
+
+  const normal = service.generate({ chordName: 'Cmaj7', includeRoot: true });
+  assert.equal(normal.options.includeRoot, true);
+  assert.deepEqual(normal.autoOmissions, []);
+});
+
+test('does not auto-omit the root when a bass tone explicitly requires it', () => {
+  const service = new ChordService();
+  assert.throws(
+    () => service.generate({ chordName: 'C9b5', includeRoot: true, bassTone: 'root' }),
+    MandolinChordError,
+  );
+});
+
 test('reports an impossible rootless slash bass instead of changing the request', () => {
   const service = new ChordService();
   assert.throws(

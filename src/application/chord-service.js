@@ -36,29 +36,82 @@ export class ChordService {
    */
   generate(request) {
     const chord = this.parseChord(request.chordName);
-    const result = this.generateVoicings(chord, {
+    if (!request.includeRoot && chord.bass?.pitchClass === chord.root.pitchClass) {
+      throw new MandolinChordError(
+        'ROOTLESS_BASS_CONFLICT',
+        'ルートなしでは、最低音にルートを指定するコードは演奏できません。',
+        { symbol: chord.symbol, includeRoot: request.includeRoot, qualityLabel: chord.quality.label },
+      );
+    }
+    const baseOptions = {
       includeRoot: request.includeRoot,
       omitFifth: Boolean(request.omitFifth && chord.quality.intervals.includes(7)),
       bassTone: request.bassTone ?? 'any',
       positionMode: request.positionMode ?? 'all',
-    });
+    };
 
-    if (result.voicings.length === 0) {
-      const rootlessConflict = !request.includeRoot && chord.bass?.pitchClass === chord.root.pitchClass;
-      throw new MandolinChordError(
-        rootlessConflict ? 'ROOTLESS_BASS_CONFLICT' : 'NO_VOICING',
-        rootlessConflict
-          ? 'ルートなしでは、最低音にルートを指定するコードは演奏できません。'
-          : '条件に合うポジションが見つかりません。ルート音やポジションの条件を変えてください。',
-        { symbol: chord.symbol, includeRoot: request.includeRoot, qualityLabel: chord.quality.label },
+    /**
+     * Five identifying tones cannot all sound on four courses. Try dropping
+     * the root first, then the perfect fifth where one exists, and only when
+     * the chord actually has more identifying tones than courses.
+     */
+    const identifyingTones = new Set(
+      chord.quality.requiredIntervals.map((interval) => (chord.root.pitchClass + interval) % 12),
+    ).size;
+    /** @type {{options: typeof baseOptions, omissions: string[]}[]} */
+    const attempts = [{ options: baseOptions, omissions: [] }];
+    if (identifyingTones > 4) {
+      const canOmitRoot = baseOptions.includeRoot
+        && baseOptions.bassTone !== 'root'
+        && chord.bass?.pitchClass !== chord.root.pitchClass;
+      const canOmitFifth = chord.quality.intervals.includes(7)
+        && !baseOptions.omitFifth
+        && baseOptions.bassTone !== 'fifth';
+      if (canOmitRoot) {
+        attempts.push({ options: { ...baseOptions, includeRoot: false }, omissions: ['ルート'] });
+      }
+      if (canOmitFifth) {
+        attempts.push({ options: { ...baseOptions, omitFifth: true }, omissions: ['5度'] });
+      }
+      if (canOmitRoot && canOmitFifth) {
+        attempts.push({
+          options: { ...baseOptions, includeRoot: false, omitFifth: true },
+          omissions: ['ルート', '5度'],
+        });
+      }
+    }
+
+    /** @type {unknown} */
+    let firstError = null;
+    for (const attempt of attempts) {
+      let result;
+      try {
+        result = this.generateVoicings(chord, attempt.options);
+      } catch (error) {
+        firstError ??= error;
+        continue;
+      }
+      if (result.voicings.length > 0) {
+        return {
+          chord,
+          options: result.options,
+          voicings: result.voicings,
+          autoOmissions: attempt.omissions,
+        };
+      }
+      firstError ??= new MandolinChordError(
+        'NO_VOICING',
+        '条件に合うポジションが見つかりません。ルート音やポジションの条件を変えてください。',
+        { symbol: chord.symbol, includeRoot: attempt.options.includeRoot, qualityLabel: chord.quality.label },
       );
     }
 
-    return {
-      chord,
-      options: result.options,
-      voicings: result.voicings,
-    };
+    if (firstError instanceof MandolinChordError) throw firstError;
+    throw new MandolinChordError('NO_VOICING', '条件に合うポジションが見つかりません。', {
+      symbol: chord.symbol,
+      includeRoot: request.includeRoot,
+      qualityLabel: chord.quality.label,
+    });
   }
 
   /**

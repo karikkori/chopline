@@ -206,6 +206,15 @@ export class ChordController {
       const generation = this.service.generate(request);
       slot.generation = generation;
       slot.symbol = generation.chord.symbol;
+      // Keep the slot's state in sync with any automatic omission so later
+      // edits regenerate from the voicing the UI is actually showing.
+      slot.request = {
+        ...slot.request,
+        includeRoot: generation.options.includeRoot,
+        omitFifth: generation.options.omitFifth,
+        bassTone: generation.options.bassTone,
+        positionMode: generation.options.positionMode,
+      };
       slot.voicingId = generation.voicings.some((voicing) => voicing.id === slot.voicingId)
         ? slot.voicingId
         : generation.voicings[0].id;

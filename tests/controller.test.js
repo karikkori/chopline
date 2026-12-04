@@ -111,23 +111,27 @@ test('structured chord changes update the active slot and sequence', () => {
   assert.equal(view.builtChord, 'Am7');
 });
 
-test('a chord without a playable voicing keeps the attempted selection', () => {
+test('five-tone chords auto-omit the root and keep the attempted selection', () => {
   const { view, controller } = createController();
   view.chordName = 'C9b5';
   controller.refreshChord();
-  assert.equal(controller.slots[0].generation, null);
   assert.equal(controller.slots[0].symbol, 'C9b5');
+  assert.equal(controller.slots[0].generation.options.includeRoot, false);
+  assert.equal(controller.slots[0].request.includeRoot, false);
+  assert.ok(controller.slots[0].generation.voicings.every((voicing) => !voicing.rootIncluded));
   assert.deepEqual(view.selection, { root: 'C', base: 'maj', tension: '9b5' });
+  assert.equal(view.options.includeRoot, false);
   assert.equal(view.builtChord, 'C9b5');
 
   view.chordName = 'Caug9';
   controller.refreshChord();
-  assert.equal(controller.slots[0].generation, null);
+  assert.equal(controller.slots[0].generation.options.includeRoot, false);
   assert.deepEqual(view.selection, { root: 'C', base: 'aug', tension: 'aug9' });
 
   view.chordName = 'Cadd9';
   controller.refreshChord();
   assert.equal(controller.slots[0].generation.chord.symbol, 'Cadd9');
+  assert.equal(controller.slots[0].generation.options.includeRoot, true);
   assert.deepEqual(view.selection, { root: 'C', base: 'maj', tension: 'add9' });
 });
 
