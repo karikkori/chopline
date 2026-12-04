@@ -5,6 +5,7 @@ import {
   midiNoteName,
 } from './constants.js';
 import { spellMidiNote, spellPitchClass } from './note-spelling.js';
+import { analyzeFingering } from './fingering.js';
 import { MandolinChordError } from './errors.js';
 
 /**
@@ -40,7 +41,10 @@ import { MandolinChordError } from './errors.js';
  * @property {boolean} hasOpenStrings
  * @property {boolean} rootIncluded
  * @property {boolean} rootIsBass
- * @property {number} span
+ * @property {number} span Reach from the hand position (kept as `span` for compatibility).
+ * @property {number} handPosition Fret of the index finger.
+ * @property {number[]} fingers Finger number per course (0 = open).
+ * @property {boolean} feasible Whether a playable finger assignment exists.
  * @property {number} score
  * @property {{kind: 'open' | 'closed', start: number, end: number, label: string}} position
  * @property {string[]} omittedTones
@@ -107,11 +111,12 @@ function createVoicing(midiNotes, frets, chord, includeRoot, omitFifth) {
     });
   });
 
+  const fingering = analyzeFingering(frets);
   const frettedFrets = frets.filter((fret) => fret > 0);
-  const start = frettedFrets.length ? Math.min(...frettedFrets) : 0;
+  const start = fingering.handPosition;
   const end = frettedFrets.length ? Math.max(...frettedFrets) : 0;
   const hasOpenStrings = frets.some((fret) => fret === 0);
-  const span = frettedFrets.length ? end - start : 0;
+  const span = fingering.reach;
   const position = hasOpenStrings
     ? { kind: 'open', start, end, label: '開放ポジション' }
     : { kind: 'closed', start, end, label: `${start}–${end}フレット` };
@@ -124,27 +129,14 @@ function createVoicing(midiNotes, frets, chord, includeRoot, omitFifth) {
   const duplicateCount = notes.length - soundedPitchClasses.size;
   const rootIsBass = notes[0].isRoot;
 
-  // Lower is better. Physical comfort now outweighs merely being low on the neck.
-  const fretCounts = new Map();
-  for (const fret of frettedFrets) fretCounts.set(fret, (fretCounts.get(fret) ?? 0) + 1);
-  const widestBarre = Math.max(0, ...fretCounts.values());
-  let adjacentStretchPenalty = 0;
-  for (let index = 0; index < frets.length - 1; index += 1) {
-    if (frets[index] === 0 || frets[index + 1] === 0) continue;
-    const difference = Math.abs(frets[index] - frets[index + 1]);
-    if (difference >= 4) adjacentStretchPenalty += 3;
-    else if (difference === 3) adjacentStretchPenalty += 1.2;
-  }
-  const wideSpanPenalty = span >= 4 ? 3 : span === 3 ? 0.8 : 0;
-  const barrePenalty = widestBarre >= 3 && span >= 2 ? 1.5 : 0;
+  // Lower is better. Reach is measured from the wrist (index finger), and the
+  // fingering cost accounts for finger order, barres and offset deviations.
   const score = optionalMissing.length * 8
-    + span * 1.6
+    + span
     + start * 0.55
     + duplicateCount * 1.2
     + (includeRoot && !rootIsBass ? 2.5 : 0)
-    + wideSpanPenalty
-    + adjacentStretchPenalty
-    + barrePenalty
+    + fingering.cost
     + (hasOpenStrings ? 0 : 0.3);
 
   return Object.freeze({
@@ -156,6 +148,9 @@ function createVoicing(midiNotes, frets, chord, includeRoot, omitFifth) {
     rootIncluded: notes.some((note) => note.isRoot),
     rootIsBass,
     span,
+    handPosition: fingering.handPosition,
+    fingers: Object.freeze([...fingering.fingers]),
+    feasible: fingering.feasible,
     score: Math.round(score * 100) / 100,
     position: Object.freeze(position),
     omittedTones: Object.freeze(optionalMissing.map((pitchClass) => spellPitchClass(pitchClass, chord))),
@@ -237,11 +232,12 @@ export function createCustomVoicing(frets, chord = null) {
       isRoot: chord ? pitchClass === chord.root.pitchClass : false,
     });
   });
+  const fingering = analyzeFingering(frets);
   const frettedFrets = frets.filter((fret) => fret > 0);
-  const start = frettedFrets.length ? Math.min(...frettedFrets) : 0;
+  const start = fingering.handPosition;
   const end = frettedFrets.length ? Math.max(...frettedFrets) : 0;
   const hasOpenStrings = frets.some((fret) => fret === 0);
-  const span = frettedFrets.length ? end - start : 0;
+  const span = fingering.reach;
   const position = hasOpenStrings
     ? { kind: 'open', start, end, label: '開放ポジション' }
     : { kind: 'closed', start, end, label: `${start}–${end}フレット` };
@@ -255,6 +251,9 @@ export function createCustomVoicing(frets, chord = null) {
     rootIncluded: chord ? notes.some((note) => note.isRoot) : false,
     rootIsBass: chord ? notes[0].isRoot : false,
     span,
+    handPosition: fingering.handPosition,
+    fingers: Object.freeze([...fingering.fingers]),
+    feasible: fingering.feasible,
     score: 0,
     position: Object.freeze(position),
     omittedTones: Object.freeze([]),
@@ -322,9 +321,8 @@ export function generateVoicings(chord, rawOptions = {}) {
     if (options.positionMode === 'closed' && hasOpen) return;
 
     const frettedFrets = frets.filter((fret) => fret > 0);
-    if (frettedFrets.length && Math.max(...frettedFrets) - Math.min(...frettedFrets) > options.maxStretch) return;
-    // Open strings mixed with high positions are rarely comfortable on mandolin.
-    if (hasOpen && frettedFrets.length && Math.max(...frettedFrets) > 4) return;
+    if (frettedFrets.length
+        && Math.max(...frettedFrets) - Math.min(...frettedFrets) > options.maxStretch) return;
 
     const midiNotes = frets.map((fret, index) => TUNING[index].midi + fret);
     const pitchClasses = midiNotes.map((midi) => midi % 12);
@@ -333,6 +331,11 @@ export function generateVoicings(chord, rawOptions = {}) {
     if (![...requiredPitchClasses].every((pitchClass) => pitchClasses.includes(pitchClass))) return;
     if (requestedBassPitchClass !== null && pitchClasses[0] !== requestedBassPitchClass) return;
     if (chord.bass && pitchClasses[0] !== chord.bass.pitchClass) return;
+
+    // Reach is judged from the wrist, per finger and per course. Open strings
+    // are allowed at any position as long as the fretted notes remain reachable.
+    const fingering = analyzeFingering(frets, { maxReach: options.maxStretch });
+    if (!fingering.feasible) return;
 
     candidates.push(createVoicing(midiNotes, frets, chord, options.includeRoot, options.omitFifth));
   };

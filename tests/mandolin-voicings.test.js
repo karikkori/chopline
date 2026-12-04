@@ -100,15 +100,39 @@ test('bass selection handles rootless, suspended, and altered-fifth chords expli
   );
 });
 
-test('open-string candidates do not combine open strings with high frets', () => {
-  const result = generateVoicings(parseChord('G'), { includeRoot: true, limit: 32 });
-  for (const voicing of result.voicings.filter((candidate) => candidate.hasOpenStrings)) {
-    const fretted = voicing.frets.filter((fret) => fret > 0);
-    if (fretted.length) assert.ok(Math.max(...fretted) <= 4);
+test('open strings are allowed at high positions when the hand can reach', () => {
+  const playable = [
+    ['G', '0-5-5-7'],
+    ['C', '0-5-3-0'],
+    ['C', '0-5-7-8'],
+    ['Am7', '0-2-3-5'],
+    ['D7', '5-0-0-2'],
+  ];
+  for (const [symbol, id] of playable) {
+    const result = generateVoicings(parseChord(symbol), { includeRoot: true, limit: 32 });
+    const voicing = result.voicings.find((candidate) => candidate.id === id);
+    assert.ok(voicing, `${symbol} should offer ${id}`);
+    assert.equal(voicing.feasible, true);
+    assert.ok(voicing.handPosition > 0);
+    assert.ok(voicing.fingers.some((finger) => finger > 0));
   }
 });
 
-test('fretted stretch never exceeds the configured maximum', () => {
+test('rejects voicings with an inverted finger order', () => {
+  const result = generateVoicings(parseChord('D7'), { includeRoot: true, limit: 32 });
+  assert.ok(!result.voicings.some((voicing) => voicing.id === '7-4-3-5'));
+});
+
+test('reports the hand position and finger assignment on generated voicings', () => {
+  const result = generateVoicings(parseChord('G'), { limit: 32 });
+  const shape = result.voicings.find((voicing) => voicing.id === '0-0-2-3');
+  assert.ok(shape);
+  assert.equal(shape.handPosition, 2);
+  assert.deepEqual([...shape.fingers], [0, 0, 1, 2]);
+  assert.equal(shape.feasible, true);
+});
+
+test('fretted reach never exceeds the configured maximum', () => {
   const result = generateVoicings(parseChord('Cmaj7'), { includeRoot: false, maxStretch: 2, limit: 32 });
   assert.ok(result.voicings.length > 0);
   for (const voicing of result.voicings) assert.ok(voicing.span <= 2);
